@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.linear_model import SGDClassifier
+from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.svm import LinearSVC
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.inspection import permutation_importance
@@ -93,9 +93,9 @@ SLICES = {
 
 # Shortlist families (fixed before looking at results).
 FAMILIES = {
-    "Linear / probabilistic": ["Logistic Regression", "Linear SVM", "SGD Classifier"],
+    "Linear / probabilistic": ["Logistic Regression", "Linear SVM"],
     "Distance / geometric": ["k-NN", "SVM"],
-    "Tree-based": ["CatBoost", "LightGBM"],
+    "Tree-based": ["Extra Trees", "CatBoost", "LightGBM"],
     "Neural network": ["MLP", "TabNet"],
 }
 FAMILY_COLORS = {
@@ -106,18 +106,17 @@ FAMILY_COLORS = {
 }
 # 3 = easiest to interpret (justified in the report).
 INTERPRETABILITY = {
-    "Logistic Regression": 3, "Linear SVM": 3, "SGD Classifier": 3, 
-    "CatBoost": 2, "LightGBM": 2, "k-NN": 2, "SVM": 1, "MLP": 1, "TabNet": 1,
+    "Logistic Regression": 3, "Linear SVM": 3,
+    "Extra Trees": 2, "CatBoost": 2, "LightGBM": 2, "k-NN": 2,
+    "SVM": 1, "MLP": 1, "TabNet": 1,
 }
 
 ALL_MODEL_NAMES = [
-    "Logistic Regression", "Linear SVM", 
-    "SGD Classifier",                   # Linear / probabilistic
-    "k-NN", "SVM",                      # Distance / geometric
-    "CatBoost", "LightGBM",             # Tree-based (boosting)
-    "MLP", "TabNet",                    # Neural network
+    "Logistic Regression", "Linear SVM",           # Linear / probabilistic
+    "k-NN", "SVM",                                 # Distance / geometric
+    "Extra Trees", "CatBoost", "LightGBM",         # Tree-based
+    "MLP", "TabNet",                               # Neural network
 ]
-
 METRIC_COLS = [
     "Accuracy", "Precision", "Recall", "F1", "FPR",
     "ROC_AUC", "MCC", "PR_AUC", "LogLoss",
@@ -171,8 +170,8 @@ def build_models(preprocess: str = "none", inner_jobs: int = 1, verbose: bool = 
 
     models = {
         "Logistic Regression": wrap(LogisticRegression(random_state=RANDOM_SEED)),
-        "Linear SVM": CalibratedClassifierCV(LinearSVC(random_state=RANDOM_SEED),),
-        "SGD Classifier": CalibratedClassifierCV(SGDClassifier(random_state=RANDOM_SEED),),
+        "Linear SVM": CalibratedClassifierCV(LinearSVC(random_state=RANDOM_SEED)),
+        "Extra Trees": ExtraTreesClassifier(random_state=RANDOM_SEED, n_jobs=inner_jobs),
         "k-NN": wrap(KNeighborsClassifier(n_jobs=inner_jobs)),
         "SVM": wrap(SVC(random_state=RANDOM_SEED, probability=True)),
         "MLP": wrap(MLPClassifier(random_state=RANDOM_SEED)),
@@ -373,7 +372,7 @@ def cross_validate_all(names: list[str], X: pd.DataFrame, y: pd.Series, seeds: l
             for name in names:
                 jobs.append((name, seed, fold, tr, te))
     # Slowest CPU families first -> better load balancing across workers
-    cost = {"SVM": 0, "MLP": 1, "k-NN": 2, "CatBoost": 3, "LightGBM": 4}
+    cost = {"SVM": 0, "MLP": 1, "k-NN": 2, "CatBoost": 3, "Extra Trees": 4, "LightGBM": 5}
     jobs.sort(key=lambda j: (cost.get(j[0], 9), j[1], j[2]))
     cpu_jobs = [j for j in jobs if j[0] != "TabNet"]
     gpu_jobs = [j for j in jobs if j[0] == "TabNet"]

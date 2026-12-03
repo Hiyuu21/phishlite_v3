@@ -66,7 +66,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.linear_model import SGDClassifier
+from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.svm import LinearSVC
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
@@ -86,9 +86,10 @@ OUT_DIR = Path(CFG["paths"]["tuning_dir"])
 RESULTS_FILE = OUT_DIR / "tuning_results.csv"
 
 ORDER = [
-    "Logistic Regression","Linear SVM",
-    "SGD Classifier", "k-NN", "SVM",
-    "CatBoost", "LightGBM", "MLP", "TabNet",
+    "Logistic Regression", "Linear SVM",
+    "k-NN", "SVM",
+    "Extra Trees", "CatBoost", "LightGBM",
+    "MLP", "TabNet",
 ]
 
 ROWS_SEARCH = dict(CFG["tuning"]["rows_search"])
@@ -98,9 +99,9 @@ TIMEOUT_SEC = {k: int(v) for k, v in CFG["tuning"]["timeout_sec"].items()}
 ALIASES = {
     "lr": "Logistic Regression",
     "lsvm": "Linear SVM",
-    "sgd": "SGD Classifier",
     "knn": "k-NN",
     "svm": "SVM",
+    "et": "Extra Trees",
     "cb": "CatBoost",
     "lgb": "LightGBM",
     "mlp": "MLP",
@@ -122,10 +123,14 @@ THRESHOLDS = np.unique(np.concatenate([
 # Numeric search bounds used to warn if the winning parameter sits at an edge.
 NUMERIC_BOUNDS = {
     "Logistic Regression": {"C": (1e-4, 1e6), "l1_ratio": (0.1, 0.9)},
-    "Linear SVM":{"estimator__C":(1e-3, 100.0)},
-    "SGD Classifier":{"alpha":(1e-6, 1e-1), "l1_ratio":(0.0, 1.0), "eta0":(1e-4, 1e-1)},
+    "Linear SVM": {"estimator__C": (1e-3, 100.0)},
     "k-NN": {"n_neighbors": (1, 50)},
     "SVM": {"C": (1e-2, 1e4), "gamma": (1e-4, 1.0), "degree": (2, 3)},
+    "Extra Trees": {
+        "n_estimators": (100, 800),
+        "min_samples_split": (2, 20),
+        "min_samples_leaf": (1, 15),
+    },
     "CatBoost": {
         "depth": (4, 10), "learning_rate": (0.01, 0.2),
         "l2_leaf_reg": (1.0, 30.0), "random_strength": (0.001, 10.0),
@@ -140,7 +145,7 @@ NUMERIC_BOUNDS = {
     "TabNet": {
         "n_steps": (2, 6), "gamma": (1.0, 2.0),
         "lambda_sparse": (1e-6, 1e-2), "weight_decay": (1e-6, 1e-2),
-        "momentum": (0.0, 0.95), "n_d": (16, 256)
+        "momentum": (0.0, 0.95), "n_d": (16, 256),
     },
 }
 
@@ -157,12 +162,13 @@ DEFAULT_TRIALS = {
         "C": 1.0, "penalty": "l2", "loss": "squared_hinge",
         "class_weight": None, "calib_method": "sigmoid",
     },
-    "SGD Classifier": {
-        "penalty": "l2", "alpha": 1e-4,
-        "learning_rate": "optimal", "class_weight": None,
-    },
     "k-NN": {"n_neighbors": 5, "weights": "uniform", "metric": "euclidean"},
     "SVM": {"kernel": "rbf", "C": 1.0, "class_weight": None, "gamma": 1.0 / 60},
+    "Extra Trees": {
+        "n_estimators": 100, "criterion": "gini", "max_depth": None,
+        "min_samples_split": 2, "min_samples_leaf": 1,
+        "max_features": "sqrt", "bootstrap": False, "class_weight": None,
+    },
     "CatBoost": {
         "depth": 6, "learning_rate": 0.03, "l2_leaf_reg": 3.0,
         "random_strength": 1.0, "bagging_temperature": 1.0, "border_count": 254,
@@ -449,11 +455,9 @@ def make_models():
         "Linear SVM": CalibratedClassifierCV(
             LinearSVC(max_iter=5000, random_state=RANDOM_SEED),
         ),
-        "SGD Classifier": SGDClassifier(
-            loss="log_loss", max_iter=2000, random_state=RANDOM_SEED,
-        ),
         "k-NN": KNeighborsClassifier(n_jobs=CPU_JOBS),
         "SVM": SVC(random_state=RANDOM_SEED, probability=True, max_iter=25000),
+        "Extra Trees": ExtraTreesClassifier(random_state=RANDOM_SEED, n_jobs=CPU_JOBS),
         "MLP": MLPSklearn(max_iter=200, random_state=RANDOM_SEED),
     }
     for module, name, make in [
@@ -724,27 +728,6 @@ def suggest_params(name: str, trial: optuna.Trial) -> tuple[dict, dict]:
         log_meta.update({"penalty": penalty, "loss": loss, "calib_method": params["method"]})
         return params, log_meta
 
-    if name == "SGD Classifier":
-        penalty = trial.suggest_categorical("penalty", ["l2", "l1", "elasticnet"])
-        lr_sched = trial.suggest_categorical("learning_rate", ["optimal", "adaptive"])
-        cw_opts = [None] if TUNE_METRIC == "LogLoss" else [None, "balanced"]
-        params = {
-            "loss": "log_loss",
-            "penalty": penalty,
-            "alpha": trial.suggest_float("alpha", 1e-6, 1e-1, log=True),
-            "learning_rate": lr_sched,
-            "class_weight": trial.suggest_categorical("class_weight", cw_opts),
-            "max_iter": 2000,
-            "tol": 1e-4,
-            "random_state": RANDOM_SEED,
-        }
-        if penalty == "elasticnet":
-            params["l1_ratio"] = trial.suggest_float("l1_ratio", 0.0, 1.0)
-        if lr_sched == "adaptive":
-            params["eta0"] = trial.suggest_float("eta0", 1e-4, 1e-1, log=True)
-        log_meta.update({"penalty": penalty, "learning_rate": lr_sched})
-        return params, log_meta
-
     if name == "k-NN":
         return {
             "n_neighbors": trial.suggest_int("n_neighbors", 1, 50),
@@ -765,6 +748,19 @@ def suggest_params(name: str, trial: optuna.Trial) -> tuple[dict, dict]:
         if kernel == "poly":
             params["degree"] = trial.suggest_int("degree", 2, 3)
         return params, log_meta
+
+    if name == "Extra Trees":
+        cw_opts = [None] if TUNE_METRIC == "LogLoss" else [None, "balanced", "balanced_subsample"]
+        return {
+            "n_estimators": trial.suggest_int("n_estimators", 100, 800, step=50),
+            "criterion": trial.suggest_categorical("criterion", ["gini", "entropy", "log_loss"]),
+            "max_depth": trial.suggest_categorical("max_depth", [None, 8, 12, 16, 20, 28, 36]),
+            "min_samples_split": trial.suggest_int("min_samples_split", 2, 20),
+            "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 15),
+            "max_features": trial.suggest_categorical("max_features", ["sqrt", "log2", 0.3, 0.5, 0.7, 1.0]),
+            "bootstrap": trial.suggest_categorical("bootstrap", [False, True]),
+            "class_weight": trial.suggest_categorical("class_weight", cw_opts),
+        }, log_meta
 
     if name == "CatBoost":
         return {
