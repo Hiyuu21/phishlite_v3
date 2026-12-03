@@ -1,0 +1,80 @@
+# config.yaml — Central configuration for Phishing Detection Pipeline
+
+paths:
+  dataset: "./data/data.xlsx"
+  data_dictionary: "./data/Data_Dictionary.xlsx"
+  features_final: "./reports/features_final.txt"
+  eda_dir: "./reports/eda"
+  experiments_dir: "./reports/experiments"
+  baseline_dir: "./reports/baseline"
+  tuning_dir: "./reports/tuning"
+  final_dir: "./reports/final"
+  artifacts_dir: "./artifacts"
+  transfer_dataset: "./data/LegitPhish.csv"
+
+run:
+  jobs: null           # null = cores - 2 (main.py's [j] option overrides it)
+  tabnet_jobs: 1       # baseline only; GPU memory
+  models: null         # null = all; or e.g. ["LightGBM", "k-NN"]
+  reduction_k: null    # null = 1-SE rule (gave 60 = every cluster representative)
+
+data:
+  label_col: "label"
+  id_cols: ["serial_number", "url"]
+  # F7/F8: threshold = mean length of PHISHING urls/domains over the whole dataset (label-derived,
+  # and only a binary shadow of url_length / domain_length) -> dropped from X. See load.py.
+  drop_cols: ["url_more_than_mean", "domain_more_than_mean"]
+  dedup_feature_vectors: true     # drop repeated 70-feature vectors (conflicting labels removed entirely)
+  val_size: 0.2
+  test_size: 0.2
+
+reproducibility:
+  master_seed: 42                 # Locked for train/val/test split (never change mid-project)
+  cv_seeds: [42, 101, 2026]       # Multi-seed CV stability; index 0 always matches master_seed
+
+cv:
+  baseline_folds: 5
+  search_folds: 3
+  confirm_folds: 5
+
+baseline:
+  train_probe_rows: 5000
+
+tuning:
+  n_startup_trials: 10
+  stagnation_patience: 15
+  early_stop_tol: 1.0e-4
+
+  # null = 100% of X_train (~9,214 rows at 60/20/20 split)
+  rows_search:
+    Logistic Regression: null
+    Linear SVM: null
+    SGD Classifier: null
+    k-NN: null
+    SVM: null
+    CatBoost: null
+    LightGBM: null
+    MLP: null
+    TabNet: null
+
+  trial_budget:
+    Logistic Regression: 30
+    Linear SVM: 30
+    SGD Classifier: 30
+    k-NN: 30
+    SVM: 20
+    CatBoost: 30
+    LightGBM: 30
+    MLP: 20
+    TabNet: 15
+
+  timeout_sec:
+    Logistic Regression: 900
+    Linear SVM: 180
+    SGD Classifier: 180
+    k-NN: 900
+    SVM: 3600
+    CatBoost: 1800
+    LightGBM: 1500
+    MLP: 1800
+    TabNet: 1800

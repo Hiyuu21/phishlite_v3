@@ -1,0 +1,17 @@
+Hardware -> PyTorch device: cuda | CPU fallback workers: 3
+Loaded 60 features from ./reports/features_final.txt (train rows: 8,994)
+
+========================================================================
+LightGBM  (Optuna TPE + MedianPruner | FULL)
+========================================================================
+   search: rows=8,994 | 3-fold CV | max_trials=30 | timeout=1500s
+   [stagnation] No improvement for 15 trials after startup -> stopping.
+   confirming library default on full X_train (5-fold CV) ...
+     default | LogLoss=0.0860 | PR-AUC=0.9953 | F1=0.9657 | step=130
+     cand 1/3 | LogLoss=0.0881 | PR-AUC=0.9947 (±0.0010) | F1=0.9638 | FPR=0.0285 | step=200
+     cand 2/3 | LogLoss=0.0846 | PR-AUC=0.9952 (±0.0006) | F1=0.9646 | FPR=0.0295 | step=120
+     cand 3/3 | LogLoss=0.0910 | PR-AUC=0.9943 (±0.0013) | F1=0.9631 | FPR=0.0295 | step=220
+   [edge-warn] LightGBM.subsample=1 is at the UPPER edge (1) of its search range.
+   threshold scan (5-fold OOF on full X_train) ...
+   best OOF F1=0.9656 at threshold=0.35 (default 0.5)
+   saved winner -> reports\tuning\parts\lightgbm.csv

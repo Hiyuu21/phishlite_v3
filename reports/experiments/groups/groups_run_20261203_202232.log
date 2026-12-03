@@ -1,0 +1,531 @@
+Run timestamp : 2026-12-03 20:22:32
+Command       : b_experiments.py
+Step: groups | seeds [42, 101, 2026] | folds 5 | workers 22
+Training rows: 8,994 | features: 68
+Dispatching 480 jobs (32 cells x 3 seed(s) x 5 folds) on 22 worker(s)...
+
+======================================================================
+STEP 3 - FEATURE-GROUP ABLATION
+======================================================================
+              Model                  Setting          PR_AUC              F1             FPR             MCC         ROC_AUC dPR_AUC_vs_ref p_value
+           CatBoost            Combined (66) 0.9950 ± 0.0011 0.9670 ± 0.0040 0.0259 ± 0.0030 0.9385 ± 0.0073 0.9955 ± 0.0010            ref        
+           CatBoost Content / HTML only (23) 0.9684 ± 0.0048 0.9076 ± 0.0076 0.0679 ± 0.0071 0.8294 ± 0.0138 0.9739 ± 0.0037        -0.0266   0.000
+           CatBoost         URL + Brand (43) 0.9856 ± 0.0023 0.9388 ± 0.0061 0.0489 ± 0.0063 0.8863 ± 0.0108 0.9861 ± 0.0025        -0.0094   0.000
+           CatBoost            URL only (39) 0.9844 ± 0.0025 0.9360 ± 0.0058 0.0514 ± 0.0055 0.8810 ± 0.0102 0.9849 ± 0.0025        -0.0106   0.000
+           LightGBM            Combined (66) 0.9950 ± 0.0010 0.9659 ± 0.0038 0.0274 ± 0.0038 0.9363 ± 0.0071 0.9954 ± 0.0010            ref        
+           LightGBM Content / HTML only (23) 0.9684 ± 0.0039 0.9075 ± 0.0070 0.0693 ± 0.0057 0.8291 ± 0.0124 0.9738 ± 0.0032        -0.0266   0.000
+           LightGBM         URL + Brand (43) 0.9851 ± 0.0024 0.9378 ± 0.0053 0.0485 ± 0.0068 0.8845 ± 0.0090 0.9855 ± 0.0024        -0.0099   0.000
+           LightGBM            URL only (39) 0.9837 ± 0.0024 0.9351 ± 0.0051 0.0503 ± 0.0076 0.8796 ± 0.0090 0.9842 ± 0.0023        -0.0114   0.000
+         Linear SVM            Combined (66) 0.9840 ± 0.0043 0.9375 ± 0.0056 0.0505 ± 0.0076 0.8836 ± 0.0102 0.9856 ± 0.0028            ref        
+         Linear SVM Content / HTML only (23) 0.9093 ± 0.0074 0.8546 ± 0.0077 0.1719 ± 0.0100 0.7199 ± 0.0150 0.9314 ± 0.0059        -0.0747   0.000
+         Linear SVM         URL + Brand (43) 0.9697 ± 0.0040 0.9085 ± 0.0067 0.0610 ± 0.0063 0.8326 ± 0.0115 0.9705 ± 0.0039        -0.0142   0.000
+         Linear SVM            URL only (39) 0.9676 ± 0.0040 0.9040 ± 0.0073 0.0630 ± 0.0069 0.8247 ± 0.0125 0.9685 ± 0.0039        -0.0164   0.000
+Logistic Regression            Combined (66) 0.9847 ± 0.0036 0.9394 ± 0.0054 0.0499 ± 0.0075 0.8871 ± 0.0100 0.9860 ± 0.0027            ref        
+Logistic Regression Content / HTML only (23) 0.9154 ± 0.0072 0.8543 ± 0.0084 0.1717 ± 0.0106 0.7194 ± 0.0165 0.9355 ± 0.0058        -0.0693   0.000
+Logistic Regression         URL + Brand (43) 0.9698 ± 0.0038 0.9087 ± 0.0077 0.0626 ± 0.0063 0.8326 ± 0.0133 0.9703 ± 0.0040        -0.0150   0.000
+Logistic Regression            URL only (39) 0.9676 ± 0.0038 0.9036 ± 0.0075 0.0654 ± 0.0075 0.8234 ± 0.0131 0.9683 ± 0.0040        -0.0172   0.000
+                MLP            Combined (66) 0.9909 ± 0.0036 0.9590 ± 0.0050 0.0333 ± 0.0068 0.9235 ± 0.0093 0.9925 ± 0.0020            ref        
+                MLP Content / HTML only (23) 0.9576 ± 0.0058 0.8983 ± 0.0080 0.0851 ± 0.0187 0.8105 ± 0.0161 0.9671 ± 0.0034        -0.0333   0.000
+                MLP         URL + Brand (43) 0.9827 ± 0.0035 0.9387 ± 0.0057 0.0452 ± 0.0068 0.8865 ± 0.0103 0.9835 ± 0.0033        -0.0081   0.001
+                MLP            URL only (39) 0.9812 ± 0.0030 0.9342 ± 0.0045 0.0469 ± 0.0097 0.8785 ± 0.0080 0.9823 ± 0.0029        -0.0097   0.000
+     SGD Classifier            Combined (66) 0.9827 ± 0.0047 0.9385 ± 0.0051 0.0502 ± 0.0073 0.8854 ± 0.0093 0.9851 ± 0.0027            ref        
+     SGD Classifier Content / HTML only (23) 0.8992 ± 0.0119 0.8613 ± 0.0104 0.1768 ± 0.0102 0.7321 ± 0.0201 0.9317 ± 0.0074        -0.0835   0.000
+     SGD Classifier         URL + Brand (43) 0.9677 ± 0.0036 0.9047 ± 0.0091 0.0564 ± 0.0057 0.8275 ± 0.0146 0.9695 ± 0.0041        -0.0150   0.000
+     SGD Classifier            URL only (39) 0.9657 ± 0.0041 0.9024 ± 0.0091 0.0566 ± 0.0060 0.8237 ± 0.0153 0.9680 ± 0.0040        -0.0170   0.000
+                SVM            Combined (66) 0.9901 ± 0.0016 0.9513 ± 0.0056 0.0354 ± 0.0058 0.9096 ± 0.0101 0.9910 ± 0.0015            ref        
+                SVM Content / HTML only (23) 0.9302 ± 0.0079 0.8761 ± 0.0071 0.0932 ± 0.0055 0.7717 ± 0.0123 0.9469 ± 0.0048        -0.0600   0.000
+                SVM         URL + Brand (43) 0.9795 ± 0.0030 0.9263 ± 0.0045 0.0496 ± 0.0057 0.8645 ± 0.0075 0.9809 ± 0.0030        -0.0107   0.000
+                SVM            URL only (39) 0.9785 ± 0.0030 0.9235 ± 0.0049 0.0504 ± 0.0058 0.8597 ± 0.0082 0.9800 ± 0.0028        -0.0117   0.000
+               k-NN            Combined (66) 0.9748 ± 0.0032 0.9428 ± 0.0049 0.0371 ± 0.0054 0.8946 ± 0.0089 0.9813 ± 0.0026            ref        
+               k-NN Content / HTML only (23) 0.9250 ± 0.0066 0.8772 ± 0.0072 0.1034 ± 0.0257 0.7715 ± 0.0156 0.9500 ± 0.0060        -0.0498   0.000
+               k-NN         URL + Brand (43) 0.9585 ± 0.0045 0.9293 ± 0.0063 0.0480 ± 0.0075 0.8698 ± 0.0112 0.9695 ± 0.0041        -0.0163   0.000
+               k-NN            URL only (39) 0.9567 ± 0.0053 0.9259 ± 0.0063 0.0494 ± 0.0075 0.8638 ± 0.0111 0.9683 ± 0.0045        -0.0181   0.000
+
+(dPR_AUC_vs_ref / p_value: paired over matching seed+fold, Nadeau-Bengio corrected; p < 0.05 = difference unlikely to be CV noise)
+
+======================================================================
+PER-FOLD SCORES
+======================================================================
+              model                  setting  seed  fold     F1    FPR    MCC  ROC_AUC  PR_AUC
+           CatBoost            Combined (66)    42     1 0.9634 0.0281 0.9318   0.9946  0.9936
+           CatBoost            Combined (66)    42     2 0.9659 0.0291 0.9363   0.9958  0.9954
+           CatBoost            Combined (66)    42     3 0.9744 0.0260 0.9520   0.9968  0.9963
+           CatBoost            Combined (66)    42     4 0.9608 0.0260 0.9274   0.9947  0.9943
+           CatBoost            Combined (66)    42     5 0.9688 0.0219 0.9419   0.9950  0.9945
+           CatBoost            Combined (66)   101     1 0.9629 0.0301 0.9307   0.9941  0.9936
+           CatBoost            Combined (66)   101     2 0.9640 0.0281 0.9330   0.9947  0.9941
+           CatBoost            Combined (66)   101     3 0.9718 0.0218 0.9475   0.9973  0.9969
+           CatBoost            Combined (66)   101     4 0.9658 0.0260 0.9363   0.9946  0.9942
+           CatBoost            Combined (66)   101     5 0.9712 0.0219 0.9463   0.9968  0.9965
+           CatBoost            Combined (66)  2026     1 0.9707 0.0260 0.9453   0.9962  0.9959
+           CatBoost            Combined (66)  2026     2 0.9641 0.0301 0.9330   0.9950  0.9941
+           CatBoost            Combined (66)  2026     3 0.9670 0.0249 0.9386   0.9958  0.9955
+           CatBoost            Combined (66)  2026     4 0.9640 0.0270 0.9330   0.9948  0.9943
+           CatBoost            Combined (66)  2026     5 0.9700 0.0219 0.9441   0.9959  0.9955
+           CatBoost Content / HTML only (23)    42     1 0.9093 0.0676 0.8324   0.9733  0.9678
+           CatBoost Content / HTML only (23)    42     2 0.9030 0.0644 0.8225   0.9710  0.9636
+           CatBoost Content / HTML only (23)    42     3 0.9101 0.0624 0.8347   0.9784  0.9735
+           CatBoost Content / HTML only (23)    42     4 0.9062 0.0811 0.8246   0.9701  0.9635
+           CatBoost Content / HTML only (23)    42     5 0.9122 0.0572 0.8392   0.9783  0.9742
+           CatBoost Content / HTML only (23)   101     1 0.9145 0.0665 0.8413   0.9763  0.9710
+           CatBoost Content / HTML only (23)   101     2 0.9026 0.0728 0.8201   0.9749  0.9719
+           CatBoost Content / HTML only (23)   101     3 0.9190 0.0593 0.8503   0.9796  0.9749
+           CatBoost Content / HTML only (23)   101     4 0.9006 0.0728 0.8167   0.9691  0.9628
+           CatBoost Content / HTML only (23)   101     5 0.8974 0.0739 0.8111   0.9697  0.9621
+           CatBoost Content / HTML only (23)  2026     1 0.9214 0.0644 0.8536   0.9774  0.9722
+           CatBoost Content / HTML only (23)  2026     2 0.9026 0.0728 0.8201   0.9720  0.9642
+           CatBoost Content / HTML only (23)  2026     3 0.8962 0.0748 0.8089   0.9711  0.9657
+           CatBoost Content / HTML only (23)  2026     4 0.9045 0.0717 0.8234   0.9701  0.9646
+           CatBoost Content / HTML only (23)  2026     5 0.9142 0.0572 0.8425   0.9772  0.9736
+           CatBoost         URL + Brand (43)    42     1 0.9333 0.0447 0.8772   0.9845  0.9832
+           CatBoost         URL + Brand (43)    42     2 0.9469 0.0572 0.8998   0.9890  0.9885
+           CatBoost         URL + Brand (43)    42     3 0.9417 0.0551 0.8906   0.9886  0.9874
+           CatBoost         URL + Brand (43)    42     4 0.9305 0.0416 0.8729   0.9818  0.9817
+           CatBoost         URL + Brand (43)    42     5 0.9412 0.0479 0.8904   0.9857  0.9857
+           CatBoost         URL + Brand (43)   101     1 0.9319 0.0593 0.8726   0.9837  0.9836
+           CatBoost         URL + Brand (43)   101     2 0.9374 0.0478 0.8838   0.9834  0.9834
+           CatBoost         URL + Brand (43)   101     3 0.9475 0.0468 0.9017   0.9905  0.9898
+           CatBoost         URL + Brand (43)   101     4 0.9424 0.0457 0.8927   0.9875  0.9865
+           CatBoost         URL + Brand (43)   101     5 0.9407 0.0395 0.8906   0.9861  0.9859
+           CatBoost         URL + Brand (43)  2026     1 0.9447 0.0530 0.8962   0.9886  0.9887
+           CatBoost         URL + Brand (43)  2026     2 0.9451 0.0395 0.8983   0.9869  0.9866
+           CatBoost         URL + Brand (43)  2026     3 0.9287 0.0520 0.8682   0.9849  0.9840
+           CatBoost         URL + Brand (43)  2026     4 0.9354 0.0468 0.8805   0.9838  0.9838
+           CatBoost         URL + Brand (43)  2026     5 0.9348 0.0562 0.8782   0.9868  0.9859
+           CatBoost            URL only (39)    42     1 0.9264 0.0478 0.8650   0.9823  0.9810
+           CatBoost            URL only (39)    42     2 0.9467 0.0551 0.8997   0.9880  0.9877
+           CatBoost            URL only (39)    42     3 0.9368 0.0561 0.8816   0.9868  0.9856
+           CatBoost            URL only (39)    42     4 0.9290 0.0468 0.8694   0.9809  0.9808
+           CatBoost            URL only (39)    42     5 0.9366 0.0541 0.8815   0.9843  0.9843
+           CatBoost            URL only (39)   101     1 0.9337 0.0582 0.8760   0.9829  0.9826
+           CatBoost            URL only (39)   101     2 0.9346 0.0530 0.8782   0.9827  0.9823
+           CatBoost            URL only (39)   101     3 0.9436 0.0457 0.8950   0.9896  0.9888
+           CatBoost            URL only (39)   101     4 0.9372 0.0541 0.8827   0.9862  0.9858
+           CatBoost            URL only (39)   101     5 0.9386 0.0375 0.8873   0.9840  0.9839
+           CatBoost            URL only (39)  2026     1 0.9423 0.0541 0.8917   0.9879  0.9879
+           CatBoost            URL only (39)  2026     2 0.9405 0.0468 0.8894   0.9865  0.9859
+           CatBoost            URL only (39)  2026     3 0.9295 0.0530 0.8693   0.9840  0.9830
+           CatBoost            URL only (39)  2026     4 0.9346 0.0530 0.8782   0.9831  0.9831
+           CatBoost            URL only (39)  2026     5 0.9304 0.0562 0.8703   0.9846  0.9838
+           LightGBM            Combined (66)    42     1 0.9640 0.0281 0.9330   0.9947  0.9938
+           LightGBM            Combined (66)    42     2 0.9672 0.0312 0.9386   0.9950  0.9950
+           LightGBM            Combined (66)    42     3 0.9714 0.0270 0.9464   0.9967  0.9962
+           LightGBM            Combined (66)    42     4 0.9652 0.0270 0.9352   0.9947  0.9943
+           LightGBM            Combined (66)    42     5 0.9681 0.0219 0.9408   0.9957  0.9954
+           LightGBM            Combined (66)   101     1 0.9617 0.0322 0.9285   0.9949  0.9944
+           LightGBM            Combined (66)   101     2 0.9651 0.0249 0.9352   0.9944  0.9939
+           LightGBM            Combined (66)   101     3 0.9731 0.0229 0.9497   0.9968  0.9966
+           LightGBM            Combined (66)   101     4 0.9593 0.0343 0.9240   0.9943  0.9939
+           LightGBM            Combined (66)   101     5 0.9693 0.0208 0.9430   0.9970  0.9967
+           LightGBM            Combined (66)  2026     1 0.9678 0.0291 0.9397   0.9963  0.9960
+           LightGBM            Combined (66)  2026     2 0.9629 0.0301 0.9307   0.9960  0.9955
+           LightGBM            Combined (66)  2026     3 0.9609 0.0281 0.9274   0.9952  0.9949
+           LightGBM            Combined (66)  2026     4 0.9647 0.0291 0.9341   0.9939  0.9935
+           LightGBM            Combined (66)  2026     5 0.9670 0.0250 0.9385   0.9954  0.9953
+           LightGBM Content / HTML only (23)    42     1 0.9126 0.0676 0.8379   0.9732  0.9668
+           LightGBM Content / HTML only (23)    42     2 0.9022 0.0696 0.8201   0.9711  0.9655
+           LightGBM Content / HTML only (23)    42     3 0.9095 0.0634 0.8336   0.9774  0.9726
+           LightGBM Content / HTML only (23)    42     4 0.9095 0.0821 0.8303   0.9705  0.9642
+           LightGBM Content / HTML only (23)    42     5 0.9058 0.0656 0.8268   0.9768  0.9727
+           LightGBM Content / HTML only (23)   101     1 0.9149 0.0707 0.8413   0.9761  0.9708
+           LightGBM Content / HTML only (23)   101     2 0.9007 0.0676 0.8180   0.9740  0.9706
+           LightGBM Content / HTML only (23)   101     3 0.9174 0.0696 0.8458   0.9791  0.9743
+           LightGBM Content / HTML only (23)   101     4 0.9040 0.0676 0.8235   0.9700  0.9644
+           LightGBM Content / HTML only (23)   101     5 0.9016 0.0697 0.8189   0.9722  0.9654
+           LightGBM Content / HTML only (23)  2026     1 0.9213 0.0634 0.8536   0.9776  0.9723
+           LightGBM Content / HTML only (23)  2026     2 0.9019 0.0728 0.8190   0.9709  0.9630
+           LightGBM Content / HTML only (23)  2026     3 0.9001 0.0738 0.8156   0.9714  0.9658
+           LightGBM Content / HTML only (23)  2026     4 0.8984 0.0769 0.8122   0.9698  0.9651
+           LightGBM Content / HTML only (23)  2026     5 0.9124 0.0593 0.8392   0.9768  0.9725
+           LightGBM         URL + Brand (43)    42     1 0.9353 0.0364 0.8820   0.9850  0.9843
+           LightGBM         URL + Brand (43)    42     2 0.9444 0.0582 0.8953   0.9881  0.9878
+           LightGBM         URL + Brand (43)    42     3 0.9410 0.0530 0.8894   0.9875  0.9862
+           LightGBM         URL + Brand (43)    42     4 0.9249 0.0447 0.8629   0.9811  0.9808
+           LightGBM         URL + Brand (43)    42     5 0.9387 0.0572 0.8850   0.9856  0.9860
+           LightGBM         URL + Brand (43)   101     1 0.9344 0.0582 0.8771   0.9837  0.9837
+           LightGBM         URL + Brand (43)   101     2 0.9386 0.0457 0.8860   0.9820  0.9811
+           LightGBM         URL + Brand (43)   101     3 0.9467 0.0437 0.9006   0.9905  0.9897
+           LightGBM         URL + Brand (43)   101     4 0.9376 0.0509 0.8838   0.9868  0.9864
+           LightGBM         URL + Brand (43)   101     5 0.9364 0.0427 0.8827   0.9851  0.9853
+           LightGBM         URL + Brand (43)  2026     1 0.9427 0.0499 0.8928   0.9867  0.9864
+           LightGBM         URL + Brand (43)  2026     2 0.9413 0.0395 0.8917   0.9865  0.9864
+           LightGBM         URL + Brand (43)  2026     3 0.9334 0.0457 0.8772   0.9848  0.9844
+           LightGBM         URL + Brand (43)  2026     4 0.9354 0.0468 0.8805   0.9832  0.9828
+           LightGBM         URL + Brand (43)  2026     5 0.9360 0.0541 0.8804   0.9863  0.9856
+           LightGBM            URL only (39)    42     1 0.9305 0.0416 0.8729   0.9834  0.9827
+           LightGBM            URL only (39)    42     2 0.9399 0.0644 0.8865   0.9867  0.9858
+           LightGBM            URL only (39)    42     3 0.9387 0.0561 0.8850   0.9857  0.9844
+           LightGBM            URL only (39)    42     4 0.9260 0.0499 0.8638   0.9798  0.9800
+           LightGBM            URL only (39)    42     5 0.9393 0.0479 0.8871   0.9845  0.9847
+           LightGBM            URL only (39)   101     1 0.9301 0.0613 0.8693   0.9831  0.9827
+           LightGBM            URL only (39)   101     2 0.9329 0.0561 0.8749   0.9810  0.9789
+           LightGBM            URL only (39)   101     3 0.9434 0.0416 0.8950   0.9889  0.9881
+           LightGBM            URL only (39)   101     4 0.9393 0.0468 0.8871   0.9858  0.9854
+           LightGBM            URL only (39)   101     5 0.9355 0.0395 0.8818   0.9833  0.9837
+           LightGBM            URL only (39)  2026     1 0.9365 0.0530 0.8816   0.9849  0.9846
+           LightGBM            URL only (39)  2026     2 0.9409 0.0426 0.8905   0.9859  0.9859
+           LightGBM            URL only (39)  2026     3 0.9308 0.0457 0.8728   0.9834  0.9831
+           LightGBM            URL only (39)  2026     4 0.9297 0.0561 0.8692   0.9815  0.9810
+           LightGBM            URL only (39)  2026     5 0.9333 0.0520 0.8759   0.9846  0.9841
+         Linear SVM            Combined (66)    42     1 0.9329 0.0395 0.8774   0.9833  0.9832
+         Linear SVM            Combined (66)    42     2 0.9427 0.0603 0.8920   0.9882  0.9828
+         Linear SVM            Combined (66)    42     3 0.9439 0.0499 0.8950   0.9882  0.9876
+         Linear SVM            Combined (66)    42     4 0.9310 0.0478 0.8727   0.9816  0.9806
+         Linear SVM            Combined (66)    42     5 0.9396 0.0520 0.8871   0.9872  0.9866
+         Linear SVM            Combined (66)   101     1 0.9288 0.0603 0.8670   0.9845  0.9836
+         Linear SVM            Combined (66)   101     2 0.9386 0.0457 0.8860   0.9863  0.9854
+         Linear SVM            Combined (66)   101     3 0.9501 0.0374 0.9073   0.9908  0.9909
+         Linear SVM            Combined (66)   101     4 0.9313 0.0603 0.8715   0.9808  0.9740
+         Linear SVM            Combined (66)   101     5 0.9393 0.0479 0.8871   0.9854  0.9855
+         Linear SVM            Combined (66)  2026     1 0.9391 0.0530 0.8861   0.9868  0.9864
+         Linear SVM            Combined (66)  2026     2 0.9373 0.0457 0.8838   0.9859  0.9854
+         Linear SVM            Combined (66)  2026     3 0.9371 0.0437 0.8839   0.9873  0.9866
+         Linear SVM            Combined (66)  2026     4 0.9327 0.0613 0.8738   0.9817  0.9764
+         Linear SVM            Combined (66)  2026     5 0.9378 0.0531 0.8837   0.9857  0.9846
+         Linear SVM Content / HTML only (23)    42     1 0.8538 0.1611 0.7201   0.9335  0.9092
+         Linear SVM Content / HTML only (23)    42     2 0.8436 0.1944 0.6969   0.9262  0.9051
+         Linear SVM Content / HTML only (23)    42     3 0.8624 0.1653 0.7351   0.9349  0.9099
+         Linear SVM Content / HTML only (23)    42     4 0.8540 0.1746 0.7186   0.9267  0.9053
+         Linear SVM Content / HTML only (23)    42     5 0.8588 0.1634 0.7286   0.9359  0.9159
+         Linear SVM Content / HTML only (23)   101     1 0.8451 0.1798 0.7014   0.9298  0.9063
+         Linear SVM Content / HTML only (23)   101     2 0.8656 0.1694 0.7407   0.9395  0.9180
+         Linear SVM Content / HTML only (23)   101     3 0.8655 0.1642 0.7409   0.9422  0.9233
+         Linear SVM Content / HTML only (23)   101     4 0.8457 0.1757 0.7032   0.9217  0.8973
+         Linear SVM Content / HTML only (23)   101     5 0.8476 0.1717 0.7071   0.9237  0.9014
+         Linear SVM Content / HTML only (23)  2026     1 0.8570 0.1726 0.7243   0.9353  0.9096
+         Linear SVM Content / HTML only (23)  2026     2 0.8584 0.1736 0.7269   0.9306  0.9121
+         Linear SVM Content / HTML only (23)  2026     3 0.8465 0.1881 0.7030   0.9253  0.8979
+         Linear SVM Content / HTML only (23)  2026     4 0.8516 0.1674 0.7150   0.9316  0.9119
+         Linear SVM Content / HTML only (23)  2026     5 0.8631 0.1571 0.7372   0.9345  0.9164
+         Linear SVM         URL + Brand (43)    42     1 0.9048 0.0509 0.8288   0.9684  0.9685
+         Linear SVM         URL + Brand (43)    42     2 0.9232 0.0624 0.8570   0.9760  0.9752
+         Linear SVM         URL + Brand (43)    42     3 0.9040 0.0613 0.8249   0.9722  0.9704
+         Linear SVM         URL + Brand (43)    42     4 0.8969 0.0644 0.8127   0.9635  0.9633
+         Linear SVM         URL + Brand (43)    42     5 0.9147 0.0624 0.8424   0.9731  0.9718
+         Linear SVM         URL + Brand (43)   101     1 0.9022 0.0634 0.8215   0.9670  0.9665
+         Linear SVM         URL + Brand (43)   101     2 0.9069 0.0634 0.8292   0.9667  0.9672
+         Linear SVM         URL + Brand (43)   101     3 0.9176 0.0582 0.8481   0.9783  0.9778
+         Linear SVM         URL + Brand (43)   101     4 0.9069 0.0696 0.8279   0.9685  0.9648
+         Linear SVM         URL + Brand (43)   101     5 0.9104 0.0531 0.8373   0.9711  0.9710
+         Linear SVM         URL + Brand (43)  2026     1 0.9146 0.0613 0.8425   0.9702  0.9699
+         Linear SVM         URL + Brand (43)  2026     2 0.9095 0.0509 0.8364   0.9727  0.9732
+         Linear SVM         URL + Brand (43)  2026     3 0.9074 0.0561 0.8317   0.9737  0.9724
+         Linear SVM         URL + Brand (43)  2026     4 0.9050 0.0644 0.8258   0.9670  0.9652
+         Linear SVM         URL + Brand (43)  2026     5 0.9039 0.0728 0.8222   0.9698  0.9689
+         Linear SVM            URL only (39)    42     1 0.8961 0.0520 0.8148   0.9652  0.9653
+         Linear SVM            URL only (39)    42     2 0.9196 0.0655 0.8502   0.9744  0.9736
+         Linear SVM            URL only (39)    42     3 0.8952 0.0665 0.8093   0.9691  0.9672
+         Linear SVM            URL only (39)    42     4 0.8957 0.0655 0.8104   0.9627  0.9623
+         Linear SVM            URL only (39)    42     5 0.9115 0.0635 0.8368   0.9712  0.9695
+         Linear SVM            URL only (39)   101     1 0.8954 0.0686 0.8092   0.9655  0.9644
+         Linear SVM            URL only (39)   101     2 0.9071 0.0655 0.8291   0.9658  0.9658
+         Linear SVM            URL only (39)   101     3 0.9124 0.0593 0.8392   0.9764  0.9755
+         Linear SVM            URL only (39)   101     4 0.9027 0.0738 0.8201   0.9664  0.9638
+         Linear SVM            URL only (39)   101     5 0.9044 0.0531 0.8275   0.9679  0.9677
+         Linear SVM            URL only (39)  2026     1 0.9100 0.0613 0.8348   0.9688  0.9681
+         Linear SVM            URL only (39)  2026     2 0.9071 0.0530 0.8319   0.9720  0.9722
+         Linear SVM            URL only (39)  2026     3 0.9036 0.0582 0.8250   0.9715  0.9703
+         Linear SVM            URL only (39)  2026     4 0.9018 0.0655 0.8203   0.9642  0.9623
+         Linear SVM            URL only (39)  2026     5 0.8981 0.0739 0.8122   0.9669  0.9659
+Logistic Regression            Combined (66)    42     1 0.9374 0.0385 0.8851   0.9841  0.9839
+Logistic Regression            Combined (66)    42     2 0.9444 0.0582 0.8953   0.9886  0.9834
+Logistic Regression            Combined (66)    42     3 0.9446 0.0509 0.8962   0.9887  0.9881
+Logistic Regression            Combined (66)    42     4 0.9335 0.0468 0.8771   0.9821  0.9814
+Logistic Regression            Combined (66)    42     5 0.9420 0.0489 0.8916   0.9877  0.9871
+Logistic Regression            Combined (66)   101     1 0.9295 0.0613 0.8682   0.9848  0.9840
+Logistic Regression            Combined (66)   101     2 0.9404 0.0447 0.8894   0.9870  0.9861
+Logistic Regression            Combined (66)   101     3 0.9509 0.0405 0.9084   0.9906  0.9906
+Logistic Regression            Combined (66)   101     4 0.9332 0.0593 0.8749   0.9815  0.9763
+Logistic Regression            Combined (66)   101     5 0.9390 0.0520 0.8860   0.9858  0.9860
+Logistic Regression            Combined (66)  2026     1 0.9420 0.0489 0.8916   0.9874  0.9869
+Logistic Regression            Combined (66)  2026     2 0.9410 0.0437 0.8905   0.9863  0.9859
+Logistic Regression            Combined (66)  2026     3 0.9395 0.0416 0.8883   0.9879  0.9870
+Logistic Regression            Combined (66)  2026     4 0.9340 0.0613 0.8761   0.9821  0.9791
+Logistic Regression            Combined (66)  2026     5 0.9396 0.0520 0.8871   0.9860  0.9849
+Logistic Regression Content / HTML only (23)    42     1 0.8585 0.1611 0.7284   0.9382  0.9193
+Logistic Regression Content / HTML only (23)    42     2 0.8441 0.1933 0.6979   0.9314  0.9110
+Logistic Regression Content / HTML only (23)    42     3 0.8558 0.1611 0.7236   0.9378  0.9123
+Logistic Regression Content / HTML only (23)    42     4 0.8425 0.1840 0.6961   0.9291  0.9077
+Logistic Regression Content / HTML only (23)    42     5 0.8598 0.1655 0.7301   0.9413  0.9254
+Logistic Regression Content / HTML only (23)   101     1 0.8520 0.1819 0.7139   0.9316  0.9088
+Logistic Regression Content / HTML only (23)   101     2 0.8672 0.1632 0.7444   0.9447  0.9240
+Logistic Regression Content / HTML only (23)   101     3 0.8653 0.1590 0.7412   0.9442  0.9270
+Logistic Regression Content / HTML only (23)   101     4 0.8441 0.1819 0.6994   0.9297  0.9120
+Logistic Regression Content / HTML only (23)   101     5 0.8450 0.1717 0.7024   0.9266  0.9052
+Logistic Regression Content / HTML only (23)  2026     1 0.8611 0.1653 0.7327   0.9401  0.9172
+Logistic Regression Content / HTML only (23)  2026     2 0.8625 0.1705 0.7348   0.9361  0.9194
+Logistic Regression Content / HTML only (23)  2026     3 0.8516 0.1840 0.7131   0.9310  0.9082
+Logistic Regression Content / HTML only (23)  2026     4 0.8456 0.1674 0.7043   0.9312  0.9106
+Logistic Regression Content / HTML only (23)  2026     5 0.8591 0.1655 0.7289   0.9397  0.9236
+Logistic Regression         URL + Brand (43)    42     1 0.9055 0.0509 0.8299   0.9684  0.9686
+Logistic Regression         URL + Brand (43)    42     2 0.9258 0.0634 0.8615   0.9757  0.9746
+Logistic Regression         URL + Brand (43)    42     3 0.9026 0.0665 0.8213   0.9723  0.9707
+Logistic Regression         URL + Brand (43)    42     4 0.8965 0.0665 0.8115   0.9631  0.9633
+Logistic Regression         URL + Brand (43)    42     5 0.9161 0.0635 0.8446   0.9731  0.9720
+Logistic Regression         URL + Brand (43)   101     1 0.9005 0.0665 0.8180   0.9667  0.9665
+Logistic Regression         URL + Brand (43)   101     2 0.9098 0.0655 0.8335   0.9664  0.9664
+Logistic Regression         URL + Brand (43)   101     3 0.9181 0.0572 0.8492   0.9783  0.9776
+Logistic Regression         URL + Brand (43)   101     4 0.9049 0.0696 0.8246   0.9680  0.9660
+Logistic Regression         URL + Brand (43)   101     5 0.9101 0.0562 0.8360   0.9712  0.9712
+Logistic Regression         URL + Brand (43)  2026     1 0.9158 0.0603 0.8447   0.9701  0.9698
+Logistic Regression         URL + Brand (43)  2026     2 0.9106 0.0551 0.8372   0.9721  0.9727
+Logistic Regression         URL + Brand (43)  2026     3 0.9070 0.0582 0.8305   0.9733  0.9719
+Logistic Regression         URL + Brand (43)  2026     4 0.9043 0.0644 0.8247   0.9668  0.9662
+Logistic Regression         URL + Brand (43)  2026     5 0.9035 0.0749 0.8211   0.9694  0.9688
+Logistic Regression            URL only (39)    42     1 0.8977 0.0541 0.8167   0.9651  0.9653
+Logistic Regression            URL only (39)    42     2 0.9204 0.0676 0.8514   0.9743  0.9731
+Logistic Regression            URL only (39)    42     3 0.8966 0.0676 0.8114   0.9692  0.9675
+Logistic Regression            URL only (39)    42     4 0.8973 0.0676 0.8125   0.9622  0.9622
+Logistic Regression            URL only (39)    42     5 0.9081 0.0687 0.8301   0.9712  0.9696
+Logistic Regression            URL only (39)   101     1 0.8943 0.0707 0.8069   0.9651  0.9644
+Logistic Regression            URL only (39)   101     2 0.9072 0.0665 0.8291   0.9656  0.9651
+Logistic Regression            URL only (39)   101     3 0.9124 0.0593 0.8392   0.9764  0.9755
+Logistic Regression            URL only (39)   101     4 0.9007 0.0738 0.8167   0.9655  0.9642
+Logistic Regression            URL only (39)   101     5 0.9034 0.0562 0.8251   0.9680  0.9680
+Logistic Regression            URL only (39)  2026     1 0.9103 0.0644 0.8347   0.9687  0.9681
+Logistic Regression            URL only (39)  2026     2 0.9080 0.0551 0.8329   0.9713  0.9716
+Logistic Regression            URL only (39)  2026     3 0.9025 0.0603 0.8227   0.9712  0.9699
+Logistic Regression            URL only (39)  2026     4 0.9007 0.0676 0.8180   0.9639  0.9634
+Logistic Regression            URL only (39)  2026     5 0.8937 0.0822 0.8032   0.9665  0.9656
+                MLP            Combined (66)    42     1 0.9561 0.0312 0.9185   0.9908  0.9891
+                MLP            Combined (66)    42     2 0.9615 0.0405 0.9276   0.9930  0.9890
+                MLP            Combined (66)    42     3 0.9612 0.0343 0.9274   0.9910  0.9915
+                MLP            Combined (66)    42     4 0.9597 0.0281 0.9252   0.9897  0.9854
+                MLP            Combined (66)    42     5 0.9629 0.0312 0.9307   0.9942  0.9937
+                MLP            Combined (66)   101     1 0.9527 0.0395 0.9117   0.9921  0.9912
+                MLP            Combined (66)   101     2 0.9567 0.0322 0.9196   0.9934  0.9933
+                MLP            Combined (66)   101     3 0.9707 0.0249 0.9453   0.9959  0.9952
+                MLP            Combined (66)   101     4 0.9494 0.0478 0.9051   0.9915  0.9873
+                MLP            Combined (66)   101     5 0.9583 0.0260 0.9230   0.9934  0.9932
+                MLP            Combined (66)  2026     1 0.9607 0.0374 0.9263   0.9937  0.9934
+                MLP            Combined (66)  2026     2 0.9597 0.0291 0.9252   0.9940  0.9928
+                MLP            Combined (66)  2026     3 0.9601 0.0239 0.9264   0.9927  0.9920
+                MLP            Combined (66)  2026     4 0.9540 0.0405 0.9140   0.9884  0.9821
+                MLP            Combined (66)  2026     5 0.9611 0.0333 0.9273   0.9942  0.9940
+                MLP Content / HTML only (23)    42     1 0.9020 0.0852 0.8168   0.9661  0.9577
+                MLP Content / HTML only (23)    42     2 0.8938 0.0884 0.8022   0.9651  0.9524
+                MLP Content / HTML only (23)    42     3 0.9082 0.0759 0.8290   0.9705  0.9622
+                MLP Content / HTML only (23)    42     4 0.8954 0.0904 0.8045   0.9640  0.9523
+                MLP Content / HTML only (23)    42     5 0.9033 0.0676 0.8223   0.9714  0.9627
+                MLP Content / HTML only (23)   101     1 0.9041 0.0800 0.8212   0.9695  0.9628
+                MLP Content / HTML only (23)   101     2 0.8989 0.0863 0.8112   0.9688  0.9617
+                MLP Content / HTML only (23)   101     3 0.9069 0.0821 0.8258   0.9714  0.9639
+                MLP Content / HTML only (23)   101     4 0.8833 0.1445 0.7760   0.9643  0.9510
+                MLP Content / HTML only (23)   101     5 0.8898 0.0832 0.7965   0.9629  0.9507
+                MLP Content / HTML only (23)  2026     1 0.9069 0.0696 0.8279   0.9682  0.9572
+                MLP Content / HTML only (23)  2026     2 0.8918 0.0832 0.7999   0.9615  0.9520
+                MLP Content / HTML only (23)  2026     3 0.8856 0.0967 0.7866   0.9678  0.9627
+                MLP Content / HTML only (23)  2026     4 0.8983 0.0811 0.8111   0.9629  0.9487
+                MLP Content / HTML only (23)  2026     5 0.9054 0.0624 0.8269   0.9714  0.9655
+                MLP         URL + Brand (43)    42     1 0.9319 0.0426 0.8751   0.9818  0.9806
+                MLP         URL + Brand (43)    42     2 0.9459 0.0520 0.8985   0.9873  0.9857
+                MLP         URL + Brand (43)    42     3 0.9424 0.0468 0.8927   0.9841  0.9846
+                MLP         URL + Brand (43)    42     4 0.9317 0.0405 0.8752   0.9785  0.9750
+                MLP         URL + Brand (43)    42     5 0.9416 0.0437 0.8916   0.9839  0.9851
+                MLP         URL + Brand (43)   101     1 0.9296 0.0551 0.8693   0.9783  0.9796
+                MLP         URL + Brand (43)   101     2 0.9322 0.0468 0.8749   0.9787  0.9786
+                MLP         URL + Brand (43)   101     3 0.9486 0.0343 0.9051   0.9893  0.9868
+                MLP         URL + Brand (43)   101     4 0.9390 0.0437 0.8872   0.9839  0.9817
+                MLP         URL + Brand (43)   101     5 0.9413 0.0395 0.8917   0.9862  0.9863
+                MLP         URL + Brand (43)  2026     1 0.9355 0.0561 0.8794   0.9822  0.9825
+                MLP         URL + Brand (43)  2026     2 0.9449 0.0353 0.8985   0.9865  0.9866
+                MLP         URL + Brand (43)  2026     3 0.9381 0.0395 0.8862   0.9840  0.9820
+                MLP         URL + Brand (43)  2026     4 0.9376 0.0499 0.8838   0.9822  0.9801
+                MLP         URL + Brand (43)  2026     5 0.9403 0.0520 0.8882   0.9863  0.9858
+                MLP            URL only (39)    42     1 0.9259 0.0416 0.8653   0.9812  0.9802
+                MLP            URL only (39)    42     2 0.9398 0.0634 0.8865   0.9860  0.9806
+                MLP            URL only (39)    42     3 0.9349 0.0478 0.8793   0.9815  0.9824
+                MLP            URL only (39)    42     4 0.9317 0.0405 0.8752   0.9785  0.9759
+                MLP            URL only (39)    42     5 0.9380 0.0468 0.8849   0.9822  0.9836
+                MLP            URL only (39)   101     1 0.9341 0.0468 0.8783   0.9781  0.9793
+                MLP            URL only (39)   101     2 0.9258 0.0551 0.8626   0.9777  0.9779
+                MLP            URL only (39)   101     3 0.9389 0.0416 0.8872   0.9867  0.9845
+                MLP            URL only (39)   101     4 0.9349 0.0572 0.8782   0.9830  0.9813
+                MLP            URL only (39)   101     5 0.9367 0.0291 0.8857   0.9856  0.9852
+                MLP            URL only (39)  2026     1 0.9340 0.0613 0.8761   0.9816  0.9816
+                MLP            URL only (39)  2026     2 0.9402 0.0333 0.8909   0.9866  0.9861
+                MLP            URL only (39)  2026     3 0.9350 0.0405 0.8807   0.9814  0.9770
+                MLP            URL only (39)  2026     4 0.9332 0.0509 0.8760   0.9813  0.9790
+                MLP            URL only (39)  2026     5 0.9296 0.0468 0.8705   0.9835  0.9829
+     SGD Classifier            Combined (66)    42     1 0.9383 0.0426 0.8861   0.9835  0.9826
+     SGD Classifier            Combined (66)    42     2 0.9422 0.0530 0.8917   0.9877  0.9792
+     SGD Classifier            Combined (66)    42     3 0.9411 0.0551 0.8895   0.9865  0.9852
+     SGD Classifier            Combined (66)    42     4 0.9283 0.0468 0.8683   0.9812  0.9798
+     SGD Classifier            Combined (66)    42     5 0.9391 0.0531 0.8860   0.9868  0.9860
+     SGD Classifier            Combined (66)   101     1 0.9351 0.0593 0.8783   0.9826  0.9822
+     SGD Classifier            Combined (66)   101     2 0.9390 0.0426 0.8872   0.9873  0.9859
+     SGD Classifier            Combined (66)   101     3 0.9479 0.0426 0.9028   0.9899  0.9892
+     SGD Classifier            Combined (66)   101     4 0.9297 0.0634 0.8682   0.9802  0.9693
+     SGD Classifier            Combined (66)   101     5 0.9382 0.0499 0.8848   0.9849  0.9840
+     SGD Classifier            Combined (66)  2026     1 0.9427 0.0509 0.8928   0.9877  0.9870
+     SGD Classifier            Combined (66)  2026     2 0.9421 0.0416 0.8928   0.9852  0.9848
+     SGD Classifier            Combined (66)  2026     3 0.9414 0.0405 0.8917   0.9858  0.9810
+     SGD Classifier            Combined (66)  2026     4 0.9345 0.0603 0.8772   0.9822  0.9800
+     SGD Classifier            Combined (66)  2026     5 0.9376 0.0510 0.8837   0.9855  0.9841
+     SGD Classifier Content / HTML only (23)    42     1 0.8658 0.1622 0.7418   0.9379  0.9118
+     SGD Classifier Content / HTML only (23)    42     2 0.8562 0.1923 0.7211   0.9284  0.8950
+     SGD Classifier Content / HTML only (23)    42     3 0.8688 0.1694 0.7468   0.9378  0.9060
+     SGD Classifier Content / HTML only (23)    42     4 0.8487 0.1819 0.7079   0.9255  0.8958
+     SGD Classifier Content / HTML only (23)    42     5 0.8672 0.1675 0.7438   0.9361  0.9116
+     SGD Classifier Content / HTML only (23)   101     1 0.8620 0.1757 0.7334   0.9304  0.8926
+     SGD Classifier Content / HTML only (23)   101     2 0.8686 0.1726 0.7462   0.9412  0.9139
+     SGD Classifier Content / HTML only (23)   101     3 0.8742 0.1767 0.7570   0.9425  0.9187
+     SGD Classifier Content / HTML only (23)   101     4 0.8359 0.1881 0.6836   0.9231  0.8875
+     SGD Classifier Content / HTML only (23)   101     5 0.8490 0.1800 0.7085   0.9171  0.8725
+     SGD Classifier Content / HTML only (23)  2026     1 0.8729 0.1622 0.7551   0.9397  0.9020
+     SGD Classifier Content / HTML only (23)  2026     2 0.8652 0.1933 0.7388   0.9306  0.8952
+     SGD Classifier Content / HTML only (23)  2026     3 0.8621 0.1850 0.7330   0.9254  0.8903
+     SGD Classifier Content / HTML only (23)  2026     4 0.8560 0.1788 0.7218   0.9278  0.8981
+     SGD Classifier Content / HTML only (23)  2026     5 0.8662 0.1655 0.7422   0.9326  0.8964
+     SGD Classifier         URL + Brand (43)    42     1 0.9011 0.0541 0.8221   0.9668  0.9661
+     SGD Classifier         URL + Brand (43)    42     2 0.9193 0.0561 0.8515   0.9754  0.9712
+     SGD Classifier         URL + Brand (43)    42     3 0.8861 0.0499 0.8001   0.9722  0.9711
+     SGD Classifier         URL + Brand (43)    42     4 0.8978 0.0603 0.8151   0.9606  0.9614
+     SGD Classifier         URL + Brand (43)    42     5 0.9105 0.0604 0.8358   0.9718  0.9711
+     SGD Classifier         URL + Brand (43)   101     1 0.8889 0.0551 0.8027   0.9648  0.9654
+     SGD Classifier         URL + Brand (43)   101     2 0.9025 0.0603 0.8227   0.9677  0.9674
+     SGD Classifier         URL + Brand (43)   101     3 0.9176 0.0520 0.8494   0.9754  0.9731
+     SGD Classifier         URL + Brand (43)   101     4 0.9038 0.0655 0.8236   0.9667  0.9603
+     SGD Classifier         URL + Brand (43)   101     5 0.9117 0.0458 0.8411   0.9720  0.9675
+     SGD Classifier         URL + Brand (43)  2026     1 0.9080 0.0613 0.8314   0.9674  0.9667
+     SGD Classifier         URL + Brand (43)  2026     2 0.9072 0.0478 0.8334   0.9717  0.9720
+     SGD Classifier         URL + Brand (43)  2026     3 0.9073 0.0551 0.8318   0.9731  0.9668
+     SGD Classifier         URL + Brand (43)  2026     4 0.9025 0.0603 0.8227   0.9683  0.9675
+     SGD Classifier         URL + Brand (43)  2026     5 0.9067 0.0614 0.8292   0.9688  0.9680
+     SGD Classifier            URL only (39)    42     1 0.8950 0.0489 0.8141   0.9657  0.9645
+     SGD Classifier            URL only (39)    42     2 0.9232 0.0551 0.8581   0.9726  0.9653
+     SGD Classifier            URL only (39)    42     3 0.8947 0.0572 0.8110   0.9678  0.9640
+     SGD Classifier            URL only (39)    42     4 0.8962 0.0582 0.8131   0.9629  0.9617
+     SGD Classifier            URL only (39)    42     5 0.9060 0.0614 0.8281   0.9697  0.9685
+     SGD Classifier            URL only (39)   101     1 0.8856 0.0613 0.7956   0.9601  0.9594
+     SGD Classifier            URL only (39)   101     2 0.9055 0.0634 0.8270   0.9655  0.9626
+     SGD Classifier            URL only (39)   101     3 0.9133 0.0489 0.8431   0.9755  0.9734
+     SGD Classifier            URL only (39)   101     4 0.9080 0.0613 0.8314   0.9658  0.9590
+     SGD Classifier            URL only (39)   101     5 0.9023 0.0468 0.8260   0.9696  0.9673
+     SGD Classifier            URL only (39)  2026     1 0.9094 0.0499 0.8365   0.9711  0.9716
+     SGD Classifier            URL only (39)  2026     2 0.9015 0.0520 0.8234   0.9700  0.9701
+     SGD Classifier            URL only (39)  2026     3 0.9034 0.0561 0.8252   0.9713  0.9662
+     SGD Classifier            URL only (39)  2026     4 0.8961 0.0634 0.8116   0.9653  0.9655
+     SGD Classifier            URL only (39)  2026     5 0.8963 0.0645 0.8115   0.9676  0.9661
+                SVM            Combined (66)    42     1 0.9463 0.0281 0.9021   0.9885  0.9880
+                SVM            Combined (66)    42     2 0.9566 0.0426 0.9186   0.9923  0.9918
+                SVM            Combined (66)    42     3 0.9604 0.0301 0.9263   0.9927  0.9908
+                SVM            Combined (66)    42     4 0.9400 0.0385 0.8895   0.9898  0.9894
+                SVM            Combined (66)    42     5 0.9543 0.0333 0.9151   0.9913  0.9905
+                SVM            Combined (66)   101     1 0.9484 0.0416 0.9039   0.9903  0.9896
+                SVM            Combined (66)   101     2 0.9504 0.0312 0.9085   0.9903  0.9888
+                SVM            Combined (66)   101     3 0.9620 0.0249 0.9297   0.9941  0.9933
+                SVM            Combined (66)   101     4 0.9466 0.0426 0.9005   0.9887  0.9878
+                SVM            Combined (66)   101     5 0.9505 0.0333 0.9084   0.9920  0.9917
+                SVM            Combined (66)  2026     1 0.9511 0.0437 0.9084   0.9917  0.9908
+                SVM            Combined (66)  2026     2 0.9511 0.0333 0.9096   0.9904  0.9895
+                SVM            Combined (66)  2026     3 0.9511 0.0333 0.9096   0.9918  0.9916
+                SVM            Combined (66)  2026     4 0.9471 0.0405 0.9017   0.9899  0.9882
+                SVM            Combined (66)  2026     5 0.9531 0.0343 0.9128   0.9913  0.9904
+                SVM Content / HTML only (23)    42     1 0.8817 0.0884 0.7820   0.9425  0.9267
+                SVM Content / HTML only (23)    42     2 0.8727 0.0873 0.7677   0.9413  0.9195
+                SVM Content / HTML only (23)    42     3 0.8844 0.0832 0.7877   0.9567  0.9463
+                SVM Content / HTML only (23)    42     4 0.8813 0.1050 0.7777   0.9462  0.9285
+                SVM Content / HTML only (23)    42     5 0.8736 0.0978 0.7662   0.9480  0.9293
+                SVM Content / HTML only (23)   101     1 0.8828 0.0863 0.7843   0.9518  0.9350
+                SVM Content / HTML only (23)   101     2 0.8671 0.0956 0.7564   0.9493  0.9321
+                SVM Content / HTML only (23)   101     3 0.8819 0.0946 0.7809   0.9492  0.9327
+                SVM Content / HTML only (23)   101     4 0.8688 0.0977 0.7585   0.9438  0.9332
+                SVM Content / HTML only (23)   101     5 0.8717 0.0947 0.7640   0.9404  0.9200
+                SVM Content / HTML only (23)  2026     1 0.8861 0.0904 0.7887   0.9498  0.9353
+                SVM Content / HTML only (23)  2026     2 0.8801 0.0915 0.7787   0.9500  0.9374
+                SVM Content / HTML only (23)  2026     3 0.8660 0.0977 0.7541   0.9423  0.9221
+                SVM Content / HTML only (23)  2026     4 0.8655 0.0946 0.7542   0.9412  0.9180
+                SVM Content / HTML only (23)  2026     5 0.8776 0.0926 0.7741   0.9513  0.9364
+                SVM         URL + Brand (43)    42     1 0.9220 0.0426 0.8587   0.9797  0.9785
+                SVM         URL + Brand (43)    42     2 0.9331 0.0582 0.8749   0.9840  0.9828
+                SVM         URL + Brand (43)    42     3 0.9290 0.0551 0.8681   0.9831  0.9805
+                SVM         URL + Brand (43)    42     4 0.9160 0.0489 0.8474   0.9769  0.9764
+                SVM         URL + Brand (43)    42     5 0.9323 0.0395 0.8763   0.9807  0.9797
+                SVM         URL + Brand (43)   101     1 0.9229 0.0520 0.8582   0.9766  0.9747
+                SVM         URL + Brand (43)   101     2 0.9243 0.0530 0.8604   0.9758  0.9737
+                SVM         URL + Brand (43)   101     3 0.9294 0.0520 0.8693   0.9857  0.9838
+                SVM         URL + Brand (43)   101     4 0.9265 0.0489 0.8649   0.9827  0.9812
+                SVM         URL + Brand (43)   101     5 0.9260 0.0427 0.8652   0.9839  0.9836
+                SVM         URL + Brand (43)  2026     1 0.9296 0.0541 0.8693   0.9819  0.9796
+                SVM         URL + Brand (43)  2026     2 0.9273 0.0426 0.8674   0.9812  0.9797
+                SVM         URL + Brand (43)  2026     3 0.9207 0.0499 0.8550   0.9820  0.9806
+                SVM         URL + Brand (43)  2026     4 0.9270 0.0468 0.8661   0.9780  0.9769
+                SVM         URL + Brand (43)  2026     5 0.9285 0.0572 0.8669   0.9815  0.9806
+                SVM            URL only (39)    42     1 0.9154 0.0426 0.8479   0.9781  0.9769
+                SVM            URL only (39)    42     2 0.9325 0.0593 0.8738   0.9831  0.9821
+                SVM            URL only (39)    42     3 0.9246 0.0561 0.8603   0.9818  0.9787
+                SVM            URL only (39)    42     4 0.9174 0.0499 0.8495   0.9770  0.9767
+                SVM            URL only (39)    42     5 0.9292 0.0416 0.8707   0.9797  0.9780
+                SVM            URL only (39)   101     1 0.9160 0.0551 0.8460   0.9756  0.9732
+                SVM            URL only (39)   101     2 0.9207 0.0561 0.8537   0.9760  0.9734
+                SVM            URL only (39)   101     3 0.9274 0.0509 0.8660   0.9849  0.9829
+                SVM            URL only (39)   101     4 0.9259 0.0489 0.8638   0.9818  0.9808
+                SVM            URL only (39)   101     5 0.9235 0.0437 0.8608   0.9820  0.9819
+                SVM            URL only (39)  2026     1 0.9284 0.0551 0.8670   0.9815  0.9790
+                SVM            URL only (39)  2026     2 0.9253 0.0426 0.8642   0.9812  0.9796
+                SVM            URL only (39)  2026     3 0.9201 0.0499 0.8539   0.9812  0.9796
+                SVM            URL only (39)  2026     4 0.9232 0.0478 0.8595   0.9762  0.9748
+                SVM            URL only (39)  2026     5 0.9239 0.0562 0.8592   0.9799  0.9794
+               k-NN            Combined (66)    42     1 0.9372 0.0364 0.8852   0.9780  0.9699
+               k-NN            Combined (66)    42     2 0.9421 0.0509 0.8916   0.9827  0.9745
+               k-NN            Combined (66)    42     3 0.9527 0.0281 0.9130   0.9857  0.9799
+               k-NN            Combined (66)    42     4 0.9391 0.0353 0.8886   0.9811  0.9775
+               k-NN            Combined (66)    42     5 0.9405 0.0364 0.8907   0.9793  0.9751
+               k-NN            Combined (66)   101     1 0.9468 0.0353 0.9018   0.9796  0.9735
+               k-NN            Combined (66)   101     2 0.9404 0.0353 0.8908   0.9789  0.9718
+               k-NN            Combined (66)   101     3 0.9485 0.0322 0.9052   0.9857  0.9807
+               k-NN            Combined (66)   101     4 0.9365 0.0437 0.8828   0.9817  0.9723
+               k-NN            Combined (66)   101     5 0.9442 0.0354 0.8973   0.9803  0.9763
+               k-NN            Combined (66)  2026     1 0.9439 0.0405 0.8961   0.9831  0.9755
+               k-NN            Combined (66)  2026     2 0.9367 0.0385 0.8840   0.9811  0.9753
+               k-NN            Combined (66)  2026     3 0.9446 0.0405 0.8972   0.9822  0.9754
+               k-NN            Combined (66)  2026     4 0.9391 0.0353 0.8886   0.9766  0.9693
+               k-NN            Combined (66)  2026     5 0.9492 0.0323 0.9062   0.9827  0.9751
+               k-NN Content / HTML only (23)    42     1 0.8826 0.0800 0.7856   0.9500  0.9268
+               k-NN Content / HTML only (23)    42     2 0.8720 0.1008 0.7630   0.9509  0.9203
+               k-NN Content / HTML only (23)    42     3 0.8795 0.0915 0.7776   0.9523  0.9268
+               k-NN Content / HTML only (23)    42     4 0.8783 0.1123 0.7712   0.9502  0.9266
+               k-NN Content / HTML only (23)    42     5 0.8783 0.0884 0.7764   0.9569  0.9293
+               k-NN Content / HTML only (23)   101     1 0.8722 0.1622 0.7539   0.9540  0.9273
+               k-NN Content / HTML only (23)   101     2 0.8888 0.0748 0.7968   0.9540  0.9326
+               k-NN Content / HTML only (23)   101     3 0.8878 0.0884 0.7921   0.9547  0.9279
+               k-NN Content / HTML only (23)   101     4 0.8791 0.0842 0.7788   0.9483  0.9264
+               k-NN Content / HTML only (23)   101     5 0.8659 0.0968 0.7540   0.9355  0.9168
+               k-NN Content / HTML only (23)  2026     1 0.8692 0.1362 0.7512   0.9444  0.9190
+               k-NN Content / HTML only (23)  2026     2 0.8689 0.1029 0.7574   0.9417  0.9116
+               k-NN Content / HTML only (23)  2026     3 0.8695 0.1476 0.7502   0.9463  0.9184
+               k-NN Content / HTML only (23)  2026     4 0.8810 0.0977 0.7787   0.9526  0.9282
+               k-NN Content / HTML only (23)  2026     5 0.8843 0.0874 0.7864   0.9582  0.9376
+               k-NN         URL + Brand (43)    42     1 0.9248 0.0437 0.8630   0.9674  0.9564
+               k-NN         URL + Brand (43)    42     2 0.9388 0.0582 0.8851   0.9747  0.9600
+               k-NN         URL + Brand (43)    42     3 0.9320 0.0520 0.8737   0.9752  0.9624
+               k-NN         URL + Brand (43)    42     4 0.9226 0.0416 0.8599   0.9650  0.9579
+               k-NN         URL + Brand (43)    42     5 0.9296 0.0468 0.8705   0.9642  0.9521
+               k-NN         URL + Brand (43)   101     1 0.9185 0.0613 0.8491   0.9654  0.9521
+               k-NN         URL + Brand (43)   101     2 0.9199 0.0551 0.8526   0.9650  0.9522
+               k-NN         URL + Brand (43)   101     3 0.9400 0.0385 0.8895   0.9742  0.9629
+               k-NN         URL + Brand (43)   101     4 0.9329 0.0551 0.8748   0.9748  0.9643
+               k-NN         URL + Brand (43)   101     5 0.9301 0.0375 0.8731   0.9702  0.9628
+               k-NN         URL + Brand (43)  2026     1 0.9299 0.0499 0.8704   0.9733  0.9628
+               k-NN         URL + Brand (43)  2026     2 0.9311 0.0416 0.8740   0.9658  0.9545
+               k-NN         URL + Brand (43)  2026     3 0.9261 0.0437 0.8652   0.9680  0.9564
+               k-NN         URL + Brand (43)  2026     4 0.9358 0.0426 0.8817   0.9711  0.9640
+               k-NN         URL + Brand (43)  2026     5 0.9269 0.0531 0.8648   0.9687  0.9570
+               k-NN            URL only (39)    42     1 0.9194 0.0426 0.8544   0.9641  0.9527
+               k-NN            URL only (39)    42     2 0.9363 0.0593 0.8806   0.9738  0.9589
+               k-NN            URL only (39)    42     3 0.9270 0.0541 0.8648   0.9730  0.9598
+               k-NN            URL only (39)    42     4 0.9243 0.0457 0.8618   0.9649  0.9578
+               k-NN            URL only (39)    42     5 0.9247 0.0499 0.8615   0.9621  0.9496
+               k-NN            URL only (39)   101     1 0.9154 0.0624 0.8436   0.9619  0.9471
+               k-NN            URL only (39)   101     2 0.9180 0.0561 0.8493   0.9645  0.9502
+               k-NN            URL only (39)   101     3 0.9337 0.0405 0.8785   0.9732  0.9611
+               k-NN            URL only (39)   101     4 0.9341 0.0551 0.8771   0.9755  0.9647
+               k-NN            URL only (39)   101     5 0.9242 0.0375 0.8634   0.9682  0.9606
+               k-NN            URL only (39)  2026     1 0.9274 0.0509 0.8660   0.9735  0.9624
+               k-NN            URL only (39)  2026     2 0.9298 0.0416 0.8719   0.9667  0.9549
+               k-NN            URL only (39)  2026     3 0.9223 0.0457 0.8585   0.9667  0.9551
+               k-NN            URL only (39)  2026     4 0.9314 0.0447 0.8739   0.9695  0.9619
+               k-NN            URL only (39)  2026     5 0.9199 0.0552 0.8525   0.9665  0.9536
+
+Saved to C:\Users\jinxl\Downloads\phishlite_v3\reports\experiments\groups
