@@ -33,7 +33,6 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.svm import LinearSVC
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.inspection import permutation_importance
@@ -95,7 +94,7 @@ SLICES = {
 FAMILIES = {
     "Linear / probabilistic": ["Logistic Regression", "Linear SVM"],
     "Distance / geometric": ["k-NN", "SVM"],
-    "Tree-based": ["Extra Trees", "CatBoost", "LightGBM"],
+    "Tree-based": ["CatBoost", "LightGBM"],
     "Neural network": ["MLP", "TabNet"],
 }
 FAMILY_COLORS = {
@@ -104,17 +103,11 @@ FAMILY_COLORS = {
     "Tree-based": "#54a24b",
     "Neural network": "#b279a2",
 }
-# 3 = easiest to interpret (justified in the report).
-INTERPRETABILITY = {
-    "Logistic Regression": 3, "Linear SVM": 3,
-    "Extra Trees": 2, "CatBoost": 2, "LightGBM": 2, "k-NN": 2,
-    "SVM": 1, "MLP": 1, "TabNet": 1,
-}
 
 ALL_MODEL_NAMES = [
     "Logistic Regression", "Linear SVM",           # Linear / probabilistic
     "k-NN", "SVM",                                 # Distance / geometric
-    "Extra Trees", "CatBoost", "LightGBM",         # Tree-based
+    "CatBoost", "LightGBM",                        # Tree-based
     "MLP", "TabNet",                               # Neural network
 ]
 METRIC_COLS = [
@@ -171,7 +164,6 @@ def build_models(preprocess: str = "none", inner_jobs: int = 1, verbose: bool = 
     models = {
         "Logistic Regression": wrap(LogisticRegression(random_state=RANDOM_SEED)),
         "Linear SVM": CalibratedClassifierCV(LinearSVC(random_state=RANDOM_SEED)),
-        "Extra Trees": ExtraTreesClassifier(random_state=RANDOM_SEED, n_jobs=inner_jobs),
         "k-NN": wrap(KNeighborsClassifier(n_jobs=inner_jobs)),
         "SVM": wrap(SVC(random_state=RANDOM_SEED, probability=True)),
         "MLP": wrap(MLPClassifier(random_state=RANDOM_SEED)),
@@ -372,7 +364,7 @@ def cross_validate_all(names: list[str], X: pd.DataFrame, y: pd.Series, seeds: l
             for name in names:
                 jobs.append((name, seed, fold, tr, te))
     # Slowest CPU families first -> better load balancing across workers
-    cost = {"SVM": 0, "MLP": 1, "k-NN": 2, "CatBoost": 3, "Extra Trees": 4, "LightGBM": 5}
+    cost = {"SVM": 0, "MLP": 1, "k-NN": 2, "CatBoost": 3, "LightGBM": 4}
     jobs.sort(key=lambda j: (cost.get(j[0], 9), j[1], j[2]))
     cpu_jobs = [j for j in jobs if j[0] != "TabNet"]
     gpu_jobs = [j for j in jobs if j[0] == "TabNet"]
@@ -686,10 +678,7 @@ def _run_baseline(single_seed, preprocess, n_jobs, folds, model_names, out_dir, 
     # Shortlist: best model per family by mean CV PR-AUC
     family_of = {m: f for f, members in FAMILIES.items() for m in members}
     shortlist = (
-        numeric.assign(
-            Family=numeric["Model"].map(family_of),
-            Interpretability=numeric["Model"].map(INTERPRETABILITY),
-        )
+        numeric.assign(Family=numeric["Model"].map(family_of))
         .sort_values("PR_AUC_mean", ascending=False)
         .groupby("Family")
         .head(1)
@@ -698,7 +687,7 @@ def _run_baseline(single_seed, preprocess, n_jobs, folds, model_names, out_dir, 
     print(
         shortlist[[
             "Family", "Model", "PR_AUC_mean", "PR_AUC_std",
-            "F1_mean", "FPR_mean", "Mean_Fold_Time_Sec", "Interpretability",
+            "F1_mean", "FPR_mean", "Mean_Fold_Time_Sec"
         ]].round(4).to_string(index=False)
     )
     print(f"\nBaseline outputs saved to {out_dir.resolve()}")

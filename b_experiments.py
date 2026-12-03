@@ -43,7 +43,7 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.svm import LinearSVC
-from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.feature_selection import mutual_info_classif
 from sklearn.linear_model import LogisticRegression
@@ -192,9 +192,8 @@ def all_metrics(y_true, proba, threshold=0.5):
 # --------------------------------------------------------------------------- #
 # Models (library defaults; max_iter raised only so LR/MLP converge in every arm)
 # --------------------------------------------------------------------------- #
-DEFAULT_MODELS = ["Logistic Regression", "Linear SVM", "k-NN", "SVM", "Extra Trees", "CatBoost", "LightGBM", "MLP"]
-SCALE_INVARIANT = {"Extra Trees", "CatBoost", "LightGBM"}   # unchanged by any monotone / affine scaling
-
+DEFAULT_MODELS = ["Logistic Regression", "Linear SVM", "k-NN", "SVM", "CatBoost", "LightGBM", "MLP"]
+SCALE_INVARIANT = {"CatBoost", "LightGBM"}   # unchanged by any monotone / affine scaling
 
 def make_estimator(name: str, inner_jobs: int = 1):
     """Fresh, seeded estimator. inner_jobs=1 inside workers (joblib parallelises across jobs)."""
@@ -206,8 +205,6 @@ def make_estimator(name: str, inner_jobs: int = 1):
         return KNeighborsClassifier(n_jobs=inner_jobs)
     if name == "SVM":
         return SVC(random_state=RANDOM_SEED)          # decision_function scores (no slow Platt CV)
-    if name == "Extra Trees":
-        return ExtraTreesClassifier(random_state=RANDOM_SEED, n_jobs=inner_jobs)
     if name == "CatBoost":
         from catboost import CatBoostClassifier
         return CatBoostClassifier(random_seed=RANDOM_SEED, verbose=0, thread_count=inner_jobs,
@@ -221,7 +218,7 @@ def make_estimator(name: str, inner_jobs: int = 1):
     raise ValueError(f"Unknown model: {name}")
 
 
-ALL_MODELS = ["Logistic Regression", "Linear SVM", "k-NN", "SVM", "Extra Trees", "CatBoost", "LightGBM", "MLP"]
+ALL_MODELS = ["Logistic Regression", "Linear SVM", "k-NN", "SVM", "CatBoost", "LightGBM", "MLP"]
 
 def models(selected: list[str] | None = None) -> dict:
     """Fresh copies of the selected models (default: one representative per family)."""
@@ -274,7 +271,7 @@ def run_grid(cells, X, y, seeds, folds, n_jobs, groups=None, desc="CV jobs") -> 
     """cells = [(model, setting, columns, scaler_key)] -> long DataFrame of fold scores."""
     splits = make_splits(X, y, seeds, folds, groups)
     jobs = [(m, s, c, sc, seed, f, tr, te) for (m, s, c, sc) in cells for (seed, f, tr, te) in splits]
-    slow = {"SVM": 0, "MLP": 1, "CatBoost": 2, "k-NN": 3, "Extra Trees": 4}
+    slow = {"SVM": 0, "MLP": 1, "CatBoost": 2, "k-NN": 3}
     jobs.sort(key=lambda j: slow.get(j[0], 9))
     print(f"Dispatching {len(jobs)} jobs ({len(cells)} cells x {len(seeds)} seed(s) x {folds} folds) "
           f"on {n_jobs} worker(s)...")

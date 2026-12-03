@@ -51,7 +51,6 @@ tuning:
     Linear SVM: null
     k-NN: null
     SVM: null
-    Extra Trees: null
     CatBoost: null
     LightGBM: null
     MLP: null
@@ -62,7 +61,6 @@ tuning:
     Linear SVM: 30
     k-NN: 30
     SVM: 20
-    Extra Trees: 30
     CatBoost: 30
     LightGBM: 30
     MLP: 20
@@ -73,7 +71,6 @@ tuning:
     Linear SVM: 180
     k-NN: 900
     SVM: 3600
-    Extra Trees: 900
     CatBoost: 1800
     LightGBM: 1500
     MLP: 1800

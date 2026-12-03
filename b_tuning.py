@@ -66,7 +66,6 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.svm import LinearSVC
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
@@ -88,7 +87,7 @@ RESULTS_FILE = OUT_DIR / "tuning_results.csv"
 ORDER = [
     "Logistic Regression", "Linear SVM",
     "k-NN", "SVM",
-    "Extra Trees", "CatBoost", "LightGBM",
+    "CatBoost", "LightGBM",
     "MLP", "TabNet",
 ]
 
@@ -101,7 +100,6 @@ ALIASES = {
     "lsvm": "Linear SVM",
     "knn": "k-NN",
     "svm": "SVM",
-    "et": "Extra Trees",
     "cb": "CatBoost",
     "lgb": "LightGBM",
     "mlp": "MLP",
@@ -126,11 +124,6 @@ NUMERIC_BOUNDS = {
     "Linear SVM": {"estimator__C": (1e-3, 100.0)},
     "k-NN": {"n_neighbors": (1, 50)},
     "SVM": {"C": (1e-2, 1e4), "gamma": (1e-4, 1.0), "degree": (2, 3)},
-    "Extra Trees": {
-        "n_estimators": (100, 800),
-        "min_samples_split": (2, 20),
-        "min_samples_leaf": (1, 15),
-    },
     "CatBoost": {
         "depth": (4, 10), "learning_rate": (0.01, 0.2),
         "l2_leaf_reg": (1.0, 30.0), "random_strength": (0.001, 10.0),
@@ -164,11 +157,6 @@ DEFAULT_TRIALS = {
     },
     "k-NN": {"n_neighbors": 5, "weights": "uniform", "metric": "euclidean"},
     "SVM": {"kernel": "rbf", "C": 1.0, "class_weight": None, "gamma": 1.0 / 60},
-    "Extra Trees": {
-        "n_estimators": 100, "criterion": "gini", "max_depth": None,
-        "min_samples_split": 2, "min_samples_leaf": 1,
-        "max_features": "sqrt", "bootstrap": False, "class_weight": None,
-    },
     "CatBoost": {
         "depth": 6, "learning_rate": 0.03, "l2_leaf_reg": 3.0,
         "random_strength": 1.0, "bagging_temperature": 1.0, "border_count": 254,
@@ -457,7 +445,6 @@ def make_models():
         ),
         "k-NN": KNeighborsClassifier(n_jobs=CPU_JOBS),
         "SVM": SVC(random_state=RANDOM_SEED, probability=True, max_iter=25000),
-        "Extra Trees": ExtraTreesClassifier(random_state=RANDOM_SEED, n_jobs=CPU_JOBS),
         "MLP": MLPSklearn(max_iter=200, random_state=RANDOM_SEED),
     }
     for module, name, make in [

@@ -53,7 +53,6 @@ COMPLEXITY_SPECS = {
     "Linear SVM":          ("estimator__C", [1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0], True, False),
     "k-NN":                ("n_neighbors", [3, 5, 9, 15, 25, 35, 50, 75, 100, 150, 200], False, True),
     "SVM":                 ("C", [1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4], True, False),
-    "Extra Trees":         ("min_samples_leaf", [1, 2, 3, 5, 8, 12, 20, 35, 60, 100], False, True),
     "CatBoost":            ("depth", [4, 5, 6, 7, 8, 9, 10], False, False),
     "LightGBM":            ("min_child_samples", [2, 5, 10, 20, 35, 50, 75, 100, 150], False, True),
     "MLP":                 ("alpha", [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0], True, True),
@@ -76,7 +75,7 @@ def _build_tuned_estimator(name: str, best_params_json: str, swept_param: str, u
 
     if name == "SVM" and not use_pr:
         tuned_p["probability"] = True
-    if name in {"k-NN", "Extra Trees", "LightGBM"}:
+    if name in {"k-NN", "LightGBM"}:
         tuned_p["n_jobs"] = inner_jobs
     if name == "CatBoost":
         tuned_p["thread_count"] = inner_jobs
