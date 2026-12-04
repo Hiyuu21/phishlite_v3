@@ -54,8 +54,8 @@ COMPLEXITY_SPECS = {
     "k-NN":                ("n_neighbors", [3, 5, 9, 15, 25, 35, 50, 75, 100, 150, 200], False, True),
     "SVM":                 ("C", [1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4], True, False),
     "CatBoost":            ("depth", [4, 5, 6, 7, 8, 9, 10], False, False),
-    "LightGBM":            ("min_child_samples", [2, 5, 10, 20, 35, 50, 75, 100, 150], False, True),
-    "MLP":                 ("alpha", [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0], True, True),
+    "LightGBM":            ("learning_rate", [0.01, 0.05, 0.1, 0.15, 0.2], True, False),
+    "MLP":                 ("max_iter", [100, 150, 300, 500, 700], True, False),
     "TabNet":              ("n_steps", [1, 2, 3, 4, 5, 6, 8], False, False),
 }
 

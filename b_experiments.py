@@ -579,8 +579,11 @@ def reduction_job(fold, method, tr, te, X, y, ks, names) -> list[dict]:
             cols = ranking[:k]
             for name in names:
                 pipe = build(make_estimator(name)).fit(X_tr[cols], y_tr)
+                score = _scores(pipe, X_te[cols])
+                # SVC without probability=True returns margins (cut-off 0), not probabilities (cut-off 0.5)
+                thr = 0.5 if hasattr(pipe, "predict_proba") else 0.0
                 rows.append({"fold": fold, "method": method, "model": name, "k": k,
-                             **all_metrics(y_te, _scores(pipe, X_te[cols]))})
+                            **all_metrics(y_te, score, thr)})
         return rows
 
 

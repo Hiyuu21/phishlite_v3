@@ -1,0 +1,84 @@
+Run timestamp : 2026-12-04 01:17:23
+Command       : b_experiments.py
+Step: reduction | seeds [42, 101, 2026] | folds 5 | workers 22
+Training rows: 8,994 | features: 68
+Starting pool: 60 features (one per cluster). Trying k = [10, 15, 20, 25, 30, 40, 60] | models: ['Logistic Regression', 'Linear SVM', 'k-NN', 'SVM', 'CatBoost', 'LightGBM', 'MLP']
+(reduction uses the master seed only: one 5-fold split, rankings re-fitted inside every fold)
+
+Logistic Regression: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40      60
+method                                                               
+L1 logistic    0.9060  0.9225  0.9288  0.9350  0.9344  0.9362  0.9417
+RF importance  0.8850  0.9080  0.9149  0.9213  0.9290  0.9322  0.9417
+mutual info    0.8831  0.9075  0.9154  0.9206  0.9227  0.9287  0.9417
+
+Linear SVM: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40      60
+method                                                               
+L1 logistic    0.9070  0.9227  0.9293  0.9354  0.9351  0.9359  0.9404
+RF importance  0.8844  0.9071  0.9152  0.9211  0.9286  0.9328  0.9404
+mutual info    0.8822  0.9075  0.9166  0.9204  0.9229  0.9278  0.9404
+
+k-NN: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40     60
+method                                                              
+L1 logistic    0.9315  0.9410  0.9403  0.9410  0.9437  0.9460  0.947
+RF importance  0.9345  0.9415  0.9444  0.9481  0.9464  0.9465  0.947
+mutual info    0.9353  0.9394  0.9431  0.9465  0.9451  0.9480  0.947
+
+SVM: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40      60
+method                                                               
+L1 logistic    0.9224  0.9338  0.9366  0.9414  0.9445  0.9473  0.9457
+RF importance  0.9242  0.9360  0.9418  0.9468  0.9455  0.9462  0.9457
+mutual info    0.9244  0.9330  0.9412  0.9431  0.9441  0.9463  0.9457
+
+CatBoost: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40      60
+method                                                               
+L1 logistic    0.9429  0.9536  0.9580  0.9591  0.9619  0.9638  0.9653
+RF importance  0.9494  0.9544  0.9568  0.9613  0.9630  0.9647  0.9659
+mutual info    0.9495  0.9543  0.9569  0.9597  0.9602  0.9637  0.9669
+
+LightGBM: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40      60
+method                                                               
+L1 logistic    0.9417  0.9515  0.9551  0.9586  0.9583  0.9631  0.9646
+RF importance  0.9483  0.9526  0.9559  0.9583  0.9621  0.9625  0.9646
+mutual info    0.9478  0.9523  0.9554  0.9576  0.9584  0.9614  0.9644
+
+MLP: mean F1 by number of features (last col = all 60)
+k                  10      15      20      25      30      40      60
+method                                                               
+L1 logistic    0.9346  0.9463  0.9483  0.9529  0.9524  0.9565  0.9602
+RF importance  0.9412  0.9497  0.9511  0.9521  0.9538  0.9568  0.9590
+mutual info    0.9421  0.9503  0.9494  0.9520  0.9538  0.9560  0.9603
+
+SMALLEST k within one standard error of the best F1:
+                     L1 logistic  RF importance  mutual info
+CatBoost                      40             40           60
+LightGBM                      60             60           60
+Linear SVM                    60             60           60
+Logistic Regression           60             60           60
+MLP                           60             60           60
+SVM                           30             25           25
+k-NN                          30             25           25
+
+Shared k by rule (max over models of the median over rankers) = 60
+[!] k equals the full pool, so 'reduction' keeps every feature. The most reduction-hungry model (usually Logistic Regression) wants all of them; use --k N to force a smaller shared set and compare it in tuning.
+Shared k = 60
+
+Do the 3 rankings agree? (Spearman correlation between their positions)
+               mutual info  L1 logistic  RF importance
+mutual info           1.00         0.27           0.87
+L1 logistic           0.27         1.00           0.37
+RF importance         0.87         0.37           1.00
+
+Features by number of votes (out of 3):
+votes
+3    60
+
+ELECTED FEATURES:
+  no_of_hyperlinks, domain_length, url_entropy, count_www, no_of_external_links, presence_of_free_hosting, shortest_word_length, url_length, hostname_digit_ratio, title_mismatch_with_domain, is_copyright_mismatch, Script_loaded_from_ext_domain, no_of_slashes_inpath, url_has_high_risk_extension, hidden_elements_html, numeric_proportion, no_of_hyphen, no_of_Images, average_length_of_words, no_of_dots, total_words_url, special_characters_count, is_footer_mismatch, is_socials_mismatch, count_com, is_header_mismatch, gibberish, no_of_null_links, presence_of_url_shortner, uses_https, has_inline_event_handlers, no_of_selfreference_links, no_of_equal, no_of_forms, no_of_questionmark, brand_substring_domain, is_favicon_mismatch, presence_of_shorten_url_html, dots_path, no_of_empty_links, has_missing_title, brand_typo_dom, no_of_colon, brand_in_path_query, Risky_extensions_In_Html, fake_tld, has_embedded_url, suspicious_inline_js, has_punycode, no_of_at, no_of_comma, no_of_ampersand, no_of_underscore, no_of_semicolon, form_action_external, has_asterisk, has_redirections, url_contains_ip, no_of_percent, no_of_dollar
+
+Saved 60 elected features -> reports\features_final.txt

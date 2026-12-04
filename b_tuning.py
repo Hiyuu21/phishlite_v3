@@ -134,7 +134,7 @@ NUMERIC_BOUNDS = {
         "colsample_bytree": (0.5, 1.0), "reg_alpha": (1e-8, 10.0),
         "reg_lambda": (1e-8, 10.0),
     },
-    "MLP": {"alpha": (1e-6, 1e-1), "momentum": (0.0, 0.95)},
+    "MLP": {"alpha": (1e-6, 1e-1), "momentum": (0.0, 0.95), "max_iter": (50, 500)},
     "TabNet": {
         "n_steps": (2, 6), "gamma": (1.0, 2.0),
         "lambda_sparse": (1e-6, 1e-2), "weight_decay": (1e-6, 1e-2),
@@ -169,7 +169,7 @@ DEFAULT_TRIALS = {
     },
     "MLP": {
         "solver": "adam", "hidden_layer_sizes": "128_64", "activation": "relu",
-        "alpha": 1e-4, "batch_size": 256, "lr_adam": 1e-3,
+        "alpha": 1e-4, "batch_size": 256, "max_iter": 200, "lr_adam": 1e-3,
     },
     "TabNet": {
         "optimizer": "Adam", "n_d": 16, "n_steps": 3, "gamma": 1.3,
@@ -798,6 +798,7 @@ def suggest_params(name: str, trial: optuna.Trial) -> tuple[dict, dict]:
             "activation": trial.suggest_categorical("activation", ["relu", "tanh"]),
             "alpha": trial.suggest_float("alpha", 1e-6, 1e-1, log=True),
             "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256, 512]),
+            "max_iter": trial.suggest_int("max_iter", 50, 500, step=25),
             "early_stopping": False,  # controlled explicitly by our fixed-patience loop
             "random_state": RANDOM_SEED,
         }
@@ -1019,9 +1020,11 @@ def _eval_mlp(params: dict | None, prepared_folds: list, trial=None):
     solver = p.get("solver", "adam")
     p["early_stopping"] = False
     p.setdefault("random_state", RANDOM_SEED)
-    p.pop("max_iter", None)
+    default_max_ep = 300 if solver == "sgd" else 200
+    max_ep = int(p.pop("max_iter", default_max_ep))
 
-    min_ep, patience, max_ep = (30, 30, 300) if solver == "sgd" else (20, 20, 200)
+    min_ep = min(30 if solver == "sgd" else 20, max_ep)
+    patience = 30 if solver == "sgd" else 20
     dev = torch.device(TORCH_DEVICE)
 
     # Pre-load each fold onto GPU once for the entire trial
@@ -1089,9 +1092,57 @@ def _eval_tabnet(params: dict | None, prepared_folds: list):
     return _aggregate_folds(fold_rows), med_epoch, {"max_epochs": med_epoch, "patience": 20}
 
 
+def _eval_lightgbm_fixed(params, X, y, splits):
+    """Confirmation: fixed n_estimators (default 100), no early stopping on the scoring fold."""
+    from lightgbm import LGBMClassifier
+    p = dict(params or {})
+    n_est = int(p.pop("n_estimators", 100))
+    y_arr = np.asarray(y)
+    rows = []
+    for tr_idx, va_idx in splits:
+        clf = LGBMClassifier(random_state=RANDOM_SEED, verbosity=-1, n_jobs=CPU_JOBS,
+                             n_estimators=n_est, **p)
+        clf.fit(X.iloc[tr_idx], y_arr[tr_idx])
+        rows.append(_fold_metrics(y_arr[va_idx], clf.predict_proba(X.iloc[va_idx])[:, 1], True))
+    return _aggregate_folds(rows), n_est, {}
+
+
+def _eval_mlp_fixed(params, prepared_folds):
+    """Confirmation: train exactly max_iter epochs (default 200 adam / 300 sgd), no fold-based stopping."""
+    p = dict(params or {})
+    p["early_stopping"] = False
+    p.setdefault("random_state", RANDOM_SEED)
+    epochs = int(p.pop("max_iter", 300 if p.get("solver") == "sgd" else 200))
+    rows = []
+    for X_tr, y_tr, X_va, y_va, _, _ in prepared_folds:
+        clf = MLPSklearn(max_iter=epochs, **p).fit(X_tr, y_tr)
+        rows.append(_fold_metrics(y_va, clf.predict_proba(X_va)[:, 1], True))
+    return _aggregate_folds(rows), epochs, {}
+
+
+def _eval_tabnet_fixed(params, prepared_folds):
+    """Confirmation: no eval_set, so TabNetSklearn holds out 10% of the TRAINING part for early stopping."""
+    p = dict(params or {})
+    p.setdefault("max_epochs", 150)
+    p.setdefault("patience", 20)
+    rows = []
+    for X_tr, y_tr, X_va, y_va, _, _ in prepared_folds:
+        clf = TabNetSklearn(**p)
+        clf.fit(X_tr, y_tr)
+        rows.append(_fold_metrics(y_va, clf.predict_proba(X_va)[:, 1], True))
+    return _aggregate_folds(rows), p["max_epochs"], {}
+
 def evaluate_config(name: str, params: dict | None, X: pd.DataFrame, y: pd.Series,
-                    splits: list, prepared_folds: list | None = None, trial=None):
+                    splits: list, prepared_folds: list | None = None, trial=None, fixed = False):
     """Dispatch to the right CV evaluator (fixed-patience loop or standard CV)."""
+    if fixed:
+        if name == "LightGBM":
+            return _eval_lightgbm_fixed(params, X, y, splits)
+        if name == "MLP":
+            return _eval_mlp_fixed(params, prepared_folds)
+        if name == "TabNet":
+            return _eval_tabnet_fixed(params, prepared_folds)
+    
     if name == "LightGBM":
         return _eval_lightgbm(params, X, y, splits, trial=trial)
     if name == "CatBoost":
@@ -1217,7 +1268,7 @@ def confirm_on_full_train(name: str, top3: list[dict], X_train: pd.DataFrame, y_
 
     print("   confirming library default on full X_train (5-fold CV) ...")
     t0 = time.time()
-    default_metrics, def_step, _ = evaluate_config(name, None, X_train, y_train, splits, prepared_folds=prepared)
+    default_metrics, def_step, _ = evaluate_config(name, None, X_train, y_train, splits,prepared_folds=prepared, fixed=True)
     default_sec = time.time() - t0
     print(f"     default | LogLoss={default_metrics['LogLoss']:.4f} | PR-AUC={default_metrics['PR_AUC']:.4f} "
           f"| F1={default_metrics['F1']:.4f} | step={def_step}")
@@ -1225,7 +1276,7 @@ def confirm_on_full_train(name: str, top3: list[dict], X_train: pd.DataFrame, y_
     best_params, best_metrics, best_sec = {}, default_metrics, default_sec
     for idx, cand in enumerate(top3, start=1):
         t0 = time.time()
-        m, step, extra = evaluate_config(name, cand, X_train, y_train, splits, prepared_folds=prepared)
+        m, step, extra = evaluate_config(name, cand, X_train, y_train, splits,prepared_folds=prepared, fixed=True)
         sec = time.time() - t0
         merged = {**cand, **extra}
         print(f"     cand {idx}/{len(top3)} | LogLoss={m['LogLoss']:.4f} | PR-AUC={m['PR_AUC']:.4f} "
