@@ -7,11 +7,8 @@ the same seeds and folds are used for every setting, so settings are compared PA
 
     python b_experiments.py scaling        # which scaler / skew transform helps which model?
     python b_experiments.py collinearity   # all vs one-per-cluster vs + F7/F8 (leakage audit)
-                                           #   -> saves features_cluster.txt
+                                           #   -> saves features_final.txt (the redundancy-pruned feature set)
     python b_experiments.py groups         # URL-only / URL+Brand / Content-only / Combined
-    python b_experiments.py grouped        # random CV vs domain-grouped CV (shortcut check)
-    python b_experiments.py reduction      # in-fold 3-ranker reduction + 1-SE majority vote
-                                           #   -> saves features_final.txt
     python b_experiments.py all
 
 Flag: --quick (first seed only, *_quick folders). Workers, models and folds come from config.yaml (or main.py --jobs N).
@@ -29,23 +26,19 @@ import os
 import sys
 import warnings
 from pathlib import Path
-from urllib.parse import urlparse
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import sklearn
 from joblib import Parallel, delayed
 from scipy import stats
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.svm import LinearSVC
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.feature_selection import mutual_info_classif
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score, confusion_matrix, f1_score, matthews_corrcoef, roc_auc_score,
@@ -77,7 +70,6 @@ except ImportError:
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 FEATURES_FINAL = Path(CFG["paths"]["features_final"])
-FEATURES_CLUSTER = FEATURES_FINAL.parent / "features_cluster.txt"
 EXPERIMENTS_DIR = Path(CFG["paths"].get("experiments_dir", "./reports/experiments"))
 CV_FOLDS = int(CFG["cv"]["confirm_folds"])
 CPU_JOBS = max(1, (os.cpu_count() or 2) - 2)
@@ -433,11 +425,12 @@ def run_collinearity(a, out_dir):
     X = X.drop(columns=constant)
 
     keep = one_per_cluster(X)
-    keep_no_leak = [c for c in keep if c not in LEAKAGE_CANDIDATES]
     all_no_leak = [c for c in X.columns if c not in LEAKAGE_CANDIDATES]
-    if not a.quick:
-        FEATURES_CLUSTER.parent.mkdir(parents=True, exist_ok=True)
-        FEATURES_CLUSTER.write_text("\n".join(keep_no_leak))      # F7/F8 are never carried forward
+    kept = set(keep)
+    keep_no_leak = [c for c in all_no_leak if c in kept]            # original column order; F7/F8 never carried forward
+    if not a.quick:       # the redundancy-pruned set IS the final feature set used by tuning, ensembling and evaluation
+        FEATURES_FINAL.parent.mkdir(parents=True, exist_ok=True)
+        FEATURES_FINAL.write_text("\n".join(keep_no_leak))
 
     before, vif_before = diagnose(X[all_no_leak])
     after, _ = diagnose(X[keep_no_leak])
@@ -458,15 +451,15 @@ def run_collinearity(a, out_dir):
     n_te = len(X) // a.folds
     finish("collinearity", out_dir, scores, ref, len(X) - n_te, n_te,
            "Step 2 - collinearity pruning & F7/F8 audit", a.plots)
-    print(f"Saved {len(keep_no_leak)} cluster representatives -> {FEATURES_CLUSTER}")
+    print(f"Saved {len(keep_no_leak)} cluster representatives (final feature set) -> {FEATURES_FINAL}")
 
 
 # --------------------------------------------------------------------------- #
 # Step 3: Feature-group ablation
 # --------------------------------------------------------------------------- #
 # Methodological reference: Kustiawan & Ghauth (2025), IEEE Access 13, 126756-126768,
-# https://doi.org/10.1109/ACCESS.2025.3579223 
-# Groups are benchmarked alone and combined on identical folds
+# https://doi.org/10.1109/ACCESS.2025.3579223 ; taxonomy: Goenka, Chawla & Tiwari (2026),
+# CompPhish, Data in Brief 113219. Groups are benchmarked alone and combined on identical folds
 # to measure what HTML/DOM scraping adds over zero-fetch URL + brand features.
 def run_groups(a, out_dir):
     X, y = get_train()
@@ -491,187 +484,12 @@ def run_groups(a, out_dir):
 
 
 # --------------------------------------------------------------------------- #
-# Step 4: Random CV vs domain-grouped CV (does the model memorise sites/hosts?)
-# --------------------------------------------------------------------------- #
-_SECOND_LEVEL = {"co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go"}
-
-
-def registered_domain(url: str) -> str:
-    """Approximate registrable domain (last two labels; last three for co.uk-style suffixes)."""
-    host = (urlparse(url if "//" in str(url) else f"//{url}").hostname or str(url)).lower()
-    labels = [p for p in host.split(".") if p]
-    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL:
-        return ".".join(labels[-3:])
-    return ".".join(labels[-2:]) if len(labels) >= 2 else host
-
-
-def run_grouped(a, out_dir):
-    X, y, urls = get_train(with_urls=True)
-    groups = urls.map(registered_domain).to_numpy()
-    vc = pd.Series(groups).value_counts()
-    print(f"Registered domains: {len(vc):,} groups | largest: {vc.head(5).to_dict()}")
-    print(f"Rows in groups of size > 1: {int((pd.Series(groups).map(vc) > 1).sum()):,} of {len(X):,}")
-
-    names = a.models or DEFAULT_MODELS
-    cols = list(X.columns)
-    cells = [(m, "placeholder", cols, "standard") for m in names]
-
-    def labelled(df, label):
-        return df.assign(setting=label)
-
-    random_scores = labelled(run_grid(cells, X, y, a.seeds, a.folds, a.jobs, desc="random CV"), "random CV")
-    grouped_scores = labelled(
-        run_grid(cells, X, y, a.seeds, a.folds, a.jobs, groups=groups, desc="domain-grouped CV"),
-        "domain-grouped CV")
-    scores = pd.concat([random_scores, grouped_scores], ignore_index=True)
-    n_te = len(X) // a.folds
-    finish("grouped", out_dir, scores, "random CV", len(X) - n_te, n_te,
-           "Step 4 - random vs domain-grouped CV", a.plots, paired=False)
-    print("A large drop under domain-grouped CV means the random split is optimistic "
-          "(same sites/hosts appear in train and test).")
-
-
-# --------------------------------------------------------------------------- #
-# Step 5: Feature reduction (in-fold 3-ranker + 1-SE rule + majority vote)
-# --------------------------------------------------------------------------- #
-METHODS = ["mutual info", "L1 logistic", "RF importance"]
-K_LIST = [10, 15, 20, 25, 30, 40]
-
-
-def l1_logistic(C):
-    major, minor = (int(p) for p in sklearn.__version__.split(".")[:2])
-    if (major, minor) >= (1, 8):
-        return LogisticRegression(l1_ratio=1, solver="liblinear", C=C, max_iter=1000, random_state=RANDOM_SEED)
-    return LogisticRegression(penalty="l1", solver="liblinear", C=C, max_iter=1000, random_state=RANDOM_SEED)
-
-
-def rank_features(method, X_tr, y_tr, inner_jobs=1):
-    if method == "mutual info":
-        scores = mutual_info_classif(X_tr, y_tr, random_state=RANDOM_SEED)
-    elif method == "L1 logistic":
-        scaled = StandardScaler().fit_transform(X_tr)
-        scores = np.abs(l1_logistic(C=0.1).fit(scaled, y_tr).coef_[0])
-    elif method == "RF importance":
-        forest = RandomForestClassifier(n_estimators=100, random_state=RANDOM_SEED, n_jobs=inner_jobs)
-        scores = forest.fit(X_tr, y_tr).feature_importances_
-    else:
-        raise ValueError(method)
-    return list(X_tr.columns[np.argsort(-scores, kind="stable")])
-
-
-def one_se_choice(table, folds):
-    best = table["mean"].idxmax()
-    se = table.loc[best, "std"] / np.sqrt(folds)
-    ok = table[table["mean"] >= table.loc[best, "mean"] - se]
-    return int(ok.index.min())
-
-
-def reduction_job(fold, method, tr, te, X, y, ks, names) -> list[dict]:
-    """Worker: rank features on the training fold with ONE method, score every k and model."""
-    with threadpool_limits(limits=1):
-        warnings.filterwarnings("ignore", category=ConvergenceWarning)
-        X_tr, X_te, y_tr, y_te = X.iloc[tr], X.iloc[te], y.iloc[tr], y.iloc[te]
-        ranking = rank_features(method, X_tr, y_tr)
-        rows = []
-        for k in ks:
-            cols = ranking[:k]
-            for name in names:
-                pipe = build(make_estimator(name)).fit(X_tr[cols], y_tr)
-                score = _scores(pipe, X_te[cols])
-                # SVC without probability=True returns margins (cut-off 0), not probabilities (cut-off 0.5)
-                thr = 0.5 if hasattr(pipe, "predict_proba") else 0.0
-                rows.append({"fold": fold, "method": method, "model": name, "k": k,
-                            **all_metrics(y_te, score, thr)})
-        return rows
-
-
-def run_reduction(a, out_dir):
-    X, y = get_train()
-    X = X.drop(columns=X.columns[X.nunique() <= 1].tolist())
-    pool = one_per_cluster(X, show_clusters=False)
-    X = X[pool]
-    ks = [k for k in K_LIST if k < len(pool)] + [len(pool)]
-    names = a.models or DEFAULT_MODELS
-    print(f"Starting pool: {len(pool)} features (one per cluster). Trying k = {ks} | models: {names}")
-    print("(reduction uses the master seed only: one 5-fold split, rankings re-fitted inside every fold)")
-
-    splits = make_splits(X, y, [RANDOM_SEED], a.folds)
-    jobs = [(f, m, tr, te) for (_, f, tr, te) in splits for m in METHODS]
-    gen = Parallel(n_jobs=a.jobs, return_as="generator_unordered")(
-        delayed(reduction_job)(f, m, tr, te, X, y, ks, names) for f, m, tr, te in jobs)
-    chunks = list(tqdm(gen, total=len(jobs), desc="reduction") if HAS_TQDM else gen)
-    results = pd.DataFrame([r for chunk in chunks for r in chunk])
-
-    chosen = {}
-    summary_rows = []
-    for name in names:
-        part = results[results["model"] == name]
-        print(f"\n{name}: mean F1 by number of features (last col = all {len(pool)})")
-        print(part.pivot_table(index="method", columns="k", values="F1").round(4).to_string())
-        for method in METHODS:
-            f1 = part[part["method"] == method].groupby("k")["F1"].agg(["mean", "std"])
-            chosen[(name, method)] = one_se_choice(f1, a.folds)
-            for k, r in f1.iterrows():
-                summary_rows.append({"Model": name, "Method": method, "k": k,
-                                     "F1": f"{r['mean']:.4f} ± {r['std']:.4f}"})
-
-    print("\nSMALLEST k within one standard error of the best F1:")
-    table = pd.Series(chosen).unstack()
-    print(table.to_string())
-    k_rule = int(table.median(axis=1).max())
-    k = a.k or k_rule
-    print(f"\nShared k by rule (max over models of the median over rankers) = {k_rule}"
-          + (f" | overridden with --k {a.k}" if a.k else ""))
-    if k >= len(pool):
-        print("[!] k equals the full pool, so 'reduction' keeps every feature. The most "
-              "reduction-hungry model (usually Logistic Regression) wants all of them; "
-              "use --k N to force a smaller shared set and compare it in tuning.")
-    print(f"Shared k = {k}")
-
-    position = pd.DataFrame({
-        m: pd.Series(range(len(pool)), index=rank_features(m, X, y, inner_jobs=1)) for m in METHODS})
-    print("\nDo the 3 rankings agree? (Spearman correlation between their positions)")
-    print(position.corr(method="spearman").round(2).to_string())
-
-    votes = pd.DataFrame({"votes": (position < k).sum(axis=1), "mean_position": position.mean(axis=1)})
-    final = votes.sort_values(["votes", "mean_position"], ascending=[False, True]).head(k)
-    print(f"\nFeatures by number of votes (out of {len(METHODS)}):")
-    print(votes["votes"].value_counts().sort_index(ascending=False).to_string())
-    print("\nELECTED FEATURES:\n  " + ", ".join(final.index))
-
-    target = a.features_out or FEATURES_FINAL
-    if not a.quick:
-        Path(target).parent.mkdir(parents=True, exist_ok=True)
-        Path(target).write_text("\n".join(final.index))
-    pd.DataFrame(summary_rows).to_csv(out_dir / "reduction_results.csv", index=False)
-
-    if a.plots:   # F1 vs k per ranking method, one panel per model
-        fig, axes = plt.subplots(1, len(names), figsize=(3.6 * len(names), 3.6), sharey=True, squeeze=False)
-        for ax, name in zip(axes[0], names):
-            for method in METHODS:
-                part = results[(results["model"] == name) & (results["method"] == method)]
-                g = part.groupby("k")["F1"].agg(["mean", "std"])
-                ax.errorbar(g.index, g["mean"], yerr=g["std"], marker="o", ms=3, capsize=2, label=method)
-            ax.axvline(k, color="k", ls="--", lw=0.8)
-            ax.set_title(name, fontsize=9)
-            ax.set_xlabel("features kept (k)")
-        axes[0][0].set_ylabel("F1 (mean ± std over folds)")
-        axes[0][0].legend(fontsize=7)
-        fig.tight_layout()
-        fig.savefig(out_dir / "reduction_f1_vs_k.png", dpi=150)
-        plt.close(fig)
-    print(f"\nSaved {len(final)} elected features -> {target}")
-
-
-# --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
 STEPS = {
     "scaling": run_scaling,
     "collinearity": run_collinearity,
     "groups": run_groups,
-    "grouped": run_grouped,
-    "reduction": run_reduction,
 }
 
 
@@ -682,7 +500,6 @@ def parse_args(argv=None):
     a = p.parse_args(argv)
     a.seeds, a.jobs, a.folds = get_seeds(a.quick), get_jobs(), CV_FOLDS
     a.models, a.plots = RUN.get("models"), True
-    a.k, a.features_out, a.out_dir = RUN.get("reduction_k"), None, None
     return a
 
 
