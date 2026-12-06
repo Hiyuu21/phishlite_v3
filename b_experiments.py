@@ -465,8 +465,8 @@ def run_collinearity(a, out_dir):
 # Step 3: Feature-group ablation
 # --------------------------------------------------------------------------- #
 # Methodological reference: Kustiawan & Ghauth (2025), IEEE Access 13, 126756-126768,
-# https://doi.org/10.1109/ACCESS.2025.3579223 ; taxonomy: Goenka, Chawla & Tiwari (2026),
-# CompPhish, Data in Brief 113219. Groups are benchmarked alone and combined on identical folds
+# https://doi.org/10.1109/ACCESS.2025.3579223 
+# Groups are benchmarked alone and combined on identical folds
 # to measure what HTML/DOM scraping adds over zero-fetch URL + brand features.
 def run_groups(a, out_dir):
     X, y = get_train()

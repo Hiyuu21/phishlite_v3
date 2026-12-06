@@ -1,0 +1,91 @@
+Run timestamp : 2026-12-06 21:22:48
+Command       : b_transfer.py
+External: ./data/LegitPhish.csv | params: tuned | reverse: False | quick: False
+CompPhish: train 8,994 | test 2,999 | phishing rate 0.465
+Share of Wikipedia/StackOverflow URLs per label value (polarity check):
+ClassLabel
+0.0    0.000
+1.0    0.005
+[warn] polarity check inconclusive -> assuming label 1 = legitimate (dataset description).
+Legitimate label value in the external file: 1  ->  mapped to y=0 (phishing = 1)
+External rows: 101,218 -> 99,861 after URL de-duplication / conflicting-label removal
+Removed 350 external URLs that also appear in CompPhish
+External after featurisation: 99,511 rows | phishing rate 0.628
+URLs carrying an explicit scheme: CompPhish 100.0% | external 98.7%
+
+FEATURE SHIFT (sorted by KS statistic):
+                  Feature  CompPhish_mean  External_mean  Std_mean_diff     KS
+               tld_length          2.7688         1.4007        -1.2483 0.4873
+           has_ip_address          0.0009         0.4881         1.3760 0.4872
+                dot_count          1.9682         3.0123         1.1733 0.4729
+               https_flag          0.8602         0.4061        -1.0684 0.4542
+         number_of_digits          3.2796         8.5511         0.3401 0.4463
+ percentage_numeric_chars          5.4729        30.9480         1.1532 0.4375
+              token_count          4.5823         5.5381         0.0966 0.3639
+              path_length          6.7846         8.0031         0.0870 0.3237
+          subdomain_count          0.5095         0.2012        -0.5011 0.2759
+           tld_popularity          0.6479         0.3824        -0.5509 0.2654
+       domain_name_length         19.5033        15.1661        -0.4448 0.2237
+               url_length         32.3328        27.6751        -0.0818 0.2102
+     has_hyphen_in_domain          0.2250         0.0465        -0.5400 0.1786
+              url_entropy          3.7520         3.6504        -0.2003 0.1591
+suspicious_file_extension          0.0003         0.1516         0.5958 0.1513
+        query_param_count          0.1190         0.0194        -0.1151 0.0479
+
+Adversarial-validation ROC-AUC (CompPhish vs external, 8,994 rows each): 0.9951  (0.5 = indistinguishable, ~1.0 = strong dataset shift)
+Winning ensemble from b_ensemble.py: weighted of ['CatBoost', 'MLP']
+
+[CompPhish -> External] CatBoost: fitting (tuned params) on 8,994 rows x 3 seed(s) [42, 101, 2026] ...
+
+[CompPhish -> External] MLP: fitting (tuned params) on 8,994 rows x 3 seed(s) [42, 101, 2026] ...
+Saved score-shift plot -> reports\final\transfer\transfer_score_shift.png
+Saved metric comparison -> reports\final\transfer\transfer_metrics.png
+
+======================================================================
+TRANSFER RESULTS (mean over 3 seed(s); *_seed_std = spread across seeds)
+======================================================================
+            Direction               Model      Eval     n  Prevalence  Threshold  ROC_AUC  ROC_AUC_seed_std  PR_AUC  TPR_at_1pct_FPR  TPR_at_1pct_FPR_seed_std     F1  F1_seed_std  Recall    FPR  FPR_seed_std
+CompPhish -> External            CatBoost in_domain  2999      0.4655     0.4333   0.9841            0.0002  0.9839           0.8262                    0.0043 0.9339       0.0007  0.9396 0.0632        0.0085
+CompPhish -> External            CatBoost  external 50000      0.6279     0.4333   0.9979            0.0001  0.9981           0.9754                    0.0022 0.9891       0.0003  0.9917 0.0229        0.0034
+CompPhish -> External                 MLP in_domain  2999      0.4655     0.4333   0.9814            0.0001  0.9803           0.7736                    0.0057 0.9233       0.0014  0.9336 0.0774        0.0065
+CompPhish -> External                 MLP  external 50000      0.6279     0.4333   0.9996            0.0000  0.9998           0.9910                    0.0016 0.9934       0.0002  0.9951 0.0138        0.0007
+CompPhish -> External Ensemble (weighted) in_domain  2999      0.4655     0.4667   0.9843            0.0001  0.9840           0.8255                    0.0075 0.9345       0.0019  0.9355 0.0580        0.0083
+CompPhish -> External Ensemble (weighted)  external 50000      0.6279     0.4667   0.9989            0.0002  0.9992           0.9806                    0.0021 0.9909       0.0005  0.9922 0.0177        0.0028
+
+DROP (external - in-domain; CI excludes 0 = the drop is larger than resampling noise):
+            Direction               Model          Metric  In_domain  External   Delta  CI_low  CI_high  CI_excludes_0
+CompPhish -> External            CatBoost         ROC_AUC     0.9841    0.9979  0.0138  0.0102   0.0166           True
+CompPhish -> External            CatBoost          PR_AUC     0.9839    0.9981  0.0143  0.0108   0.0175           True
+CompPhish -> External            CatBoost         LogLoss     0.1577    0.0584 -0.0994 -0.1131  -0.0809           True
+CompPhish -> External            CatBoost TPR_at_1pct_FPR     0.8262    0.9754  0.1493  0.1221   0.1884           True
+CompPhish -> External            CatBoost              F1     0.9339    0.9891  0.0552  0.0461   0.0618           True
+CompPhish -> External            CatBoost             MCC     0.8758    0.9706  0.0948  0.0788   0.1069           True
+CompPhish -> External            CatBoost          Recall     0.9396    0.9917  0.0521  0.0400   0.0623           True
+CompPhish -> External            CatBoost       Precision     0.9284    0.9865  0.0581  0.0462   0.0703           True
+CompPhish -> External            CatBoost             FPR     0.0632    0.0229 -0.0403 -0.0504  -0.0296           True
+CompPhish -> External                 MLP         ROC_AUC     0.9814    0.9996  0.0182  0.0136   0.0213           True
+CompPhish -> External                 MLP          PR_AUC     0.9803    0.9998  0.0195  0.0151   0.0251           True
+CompPhish -> External                 MLP         LogLoss     0.1725    0.0230 -0.1495 -0.1630  -0.1288           True
+CompPhish -> External                 MLP TPR_at_1pct_FPR     0.7736    0.9910  0.2174  0.1753   0.2580           True
+CompPhish -> External                 MLP              F1     0.9233    0.9934  0.0702  0.0584   0.0779           True
+CompPhish -> External                 MLP             MCC     0.8552    0.9823  0.1271  0.1052   0.1391           True
+CompPhish -> External                 MLP          Recall     0.9336    0.9951  0.0614  0.0481   0.0732           True
+CompPhish -> External                 MLP       Precision     0.9132    0.9918  0.0786  0.0639   0.0899           True
+CompPhish -> External                 MLP             FPR     0.0774    0.0138 -0.0635 -0.0746  -0.0503           True
+CompPhish -> External Ensemble (weighted)         ROC_AUC     0.9843    0.9989  0.0146  0.0111   0.0176           True
+CompPhish -> External Ensemble (weighted)          PR_AUC     0.9840    0.9992  0.0151  0.0118   0.0187           True
+CompPhish -> External Ensemble (weighted)         LogLoss     0.1568    0.0495 -0.1073 -0.1196  -0.0898           True
+CompPhish -> External Ensemble (weighted) TPR_at_1pct_FPR     0.8255    0.9806  0.1551  0.1281   0.2039           True
+CompPhish -> External Ensemble (weighted)              F1     0.9345    0.9909  0.0563  0.0469   0.0639           True
+CompPhish -> External Ensemble (weighted)             MCC     0.8775    0.9754  0.0980  0.0805   0.1099           True
+CompPhish -> External Ensemble (weighted)          Recall     0.9355    0.9922  0.0567  0.0445   0.0668           True
+CompPhish -> External Ensemble (weighted)       Precision     0.9336    0.9896  0.0560  0.0434   0.0673           True
+CompPhish -> External Ensemble (weighted)             FPR     0.0580    0.0177 -0.0404 -0.0503  -0.0290           True
+
+ORACLE-F1 THRESHOLD ON THE EXTERNAL SET (diagnostic only; compare with F1 at the locked threshold):
+            Direction               Model  Threshold     F1  Oracle_thr  Oracle_F1  Oracle_FPR
+CompPhish -> External            CatBoost     0.4333 0.9891      0.4984     0.9897      0.0177
+CompPhish -> External                 MLP     0.4333 0.9934      0.4195     0.9936      0.0145
+CompPhish -> External Ensemble (weighted)     0.4667 0.9909      0.4805     0.9913      0.0164
+
+Outputs: transfer_results.csv, transfer_metrics.png, transfer_score_shift.png and logs/ in C:\Users\jinxl\Downloads\phishlite_v3\reports\final\transfer
