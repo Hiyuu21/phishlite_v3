@@ -1,5 +1,5 @@
-Run timestamp : 2026-12-06 19:25:29
-Command       : b_experiments.py
+Run timestamp : 2026-12-07 00:14:49
+Command       : C:\Users\jinxl\Downloads\phishlite_v3\b_experiments.py all
 Step: scaling | seeds [42, 101, 2026] | folds 5 | workers 22
 Training rows: 8,994 | features: 68
 Skipping scale-invariant models (scaling cannot change them): ['CatBoost', 'LightGBM']

@@ -729,7 +729,7 @@ def render_scanner() -> None:
     presets = {
         "Custom URL": "",
         "Legitimate — IEEE": "https://www.ieee.org",
-        "Legitimate — GitHub": "https://github.com/scikit-learn/scikit-learn",
+        "Legitimate — GitHub": "https://github.com",
         "Suspicious — Login Redirect": "http://secure-login-verify.example-account.com/auth/update/confirm.php?user=12345&redirect=paypal.com",
         "Suspicious — Raw IP Path": "http://192.168.45.12/webscr/login/account-verify.html?session=9981",
     }
