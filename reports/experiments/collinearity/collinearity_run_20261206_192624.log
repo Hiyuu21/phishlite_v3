@@ -1,4 +1,4 @@
-Run timestamp : 2026-12-04 01:14:40
+Run timestamp : 2026-12-06 19:26:24
 Command       : b_experiments.py
 Step: collinearity | seeds [42, 101, 2026] | folds 5 | workers 22
 Training rows: 8,994 | features: 70

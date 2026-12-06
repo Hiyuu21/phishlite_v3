@@ -126,6 +126,18 @@ C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch
   warnings.warn(wrn_msg)
 C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
   warnings.warn(wrn_msg)
+C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
+  warnings.warn(wrn_msg)
+C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
+  warnings.warn(wrn_msg)
+C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
+  warnings.warn(wrn_msg)
+C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
+  warnings.warn(wrn_msg)
+C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
+  warnings.warn(wrn_msg)
+C:\Users\jinxl\AppData\Local\Programs\Python\Python313\Lib\site-packages\pytorch_tabnet\callbacks.py:172: UserWarning: Best weights from best epoch are automatically used!
+  warnings.warn(wrn_msg)
 Hardware -> PyTorch device: cuda | CPU fallback workers: 22
 Loaded 60 features from ./reports/features_final.txt (train rows: 8,994)
 
@@ -201,6 +213,15 @@ Early stopping occurred at epoch 107 with best_epoch = 87 and best_val_0_logloss
 Early stopping occurred at epoch 93 with best_epoch = 73 and best_val_0_logloss = 0.14453
 
 Early stopping occurred at epoch 84 with best_epoch = 64 and best_val_0_logloss = 0.1237
+Stop training because you reached max_epochs = 150 with best_epoch = 149 and best_val_0_logloss = 0.17026
+Stop training because you reached max_epochs = 150 with best_epoch = 143 and best_val_0_logloss = 0.16158
+Stop training because you reached max_epochs = 150 with best_epoch = 149 and best_val_0_logloss = 0.16602
+
+Early stopping occurred at epoch 79 with best_epoch = 59 and best_val_0_logloss = 0.13849
+
+Early stopping occurred at epoch 77 with best_epoch = 57 and best_val_0_logloss = 0.13954
+
+Early stopping occurred at epoch 70 with best_epoch = 50 and best_val_0_logloss = 0.1263
    confirming library default on full X_train (5-fold CV) ...
 
 Early stopping occurred at epoch 78 with best_epoch = 58 and best_val_0_logloss = 0.06806

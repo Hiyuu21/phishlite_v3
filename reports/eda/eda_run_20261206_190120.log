@@ -1,4 +1,4 @@
-EDA Run Timestamp : 2026-12-02 16:55:25
+EDA Run Timestamp : 2026-12-06 19:01:20
 Dataset Path      : C:\Users\jinxl\Downloads\phishlite_v3\data\data.xlsx
 Output Directory  : C:\Users\jinxl\Downloads\phishlite_v3\reports\eda
 
@@ -34,7 +34,7 @@ label
 ====================================================================
 3. BINARY FLAGS (0/1) & RANGE AUDIT
 ====================================================================
-Columns with negative / sentinel (<0) values: none
+Columns with negative (<0) values: none
 Feature breakdown: 36 Boolean (0/1) | 34 Count / Continuous
 
 All Boolean (0/1) features ranked by class activation rate difference:
@@ -81,7 +81,7 @@ brand_subdomain                Brand-jacking           0.00        0.0000       
 4. SINGLE-FEATURE SEPARATION (ROC-AUC)
 ====================================================================
 Leakage check: No single feature above AUC 0.95.
-[!] Note: ['domain_more_than_mean', 'url_more_than_mean'] use dataset-level phishing mean thresholds per Data_Dictionary.xlsx (F7, F8) — verify whether recomputing on X_train is needed.
+[!] Note: ['domain_more_than_mean', 'url_more_than_mean'] use dataset-level phishing mean thresholds per Data_Dictionary.xlsx (F7, F8); load.py drops them from X because of this.
 
 Signal per Data Dictionary category:
                n_features  mean_auc  max_auc          best_feature
@@ -192,5 +192,5 @@ url: 14,992 unique / 14,992 rows | e.g. 'https://www.google.com.hk/'
 ====================================================================
 RUN COMPLETE
 ====================================================================
-Log saved to   : C:\Users\jinxl\Downloads\phishlite_v3\reports\eda\eda_run_20261202_165525.log
+Log saved to   : C:\Users\jinxl\Downloads\phishlite_v3\reports\eda\eda_run_20261206_190120.log
 Charts saved to: C:\Users\jinxl\Downloads\phishlite_v3\reports\eda

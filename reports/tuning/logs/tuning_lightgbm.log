@@ -1,4 +1,4 @@
-Hardware -> PyTorch device: cuda | CPU fallback workers: 24
+Hardware -> PyTorch device: cuda | CPU fallback workers: 4
 Loaded 60 features from ./reports/features_final.txt (train rows: 8,994)
 
 ========================================================================
@@ -9,9 +9,9 @@ LightGBM  (Optuna TPE + MedianPruner | FULL)
    confirming library default on full X_train (5-fold CV) ...
      default | LogLoss=0.0868 | PR-AUC=0.9950 | F1=0.9642 | step=100
      cand 1/3 | LogLoss=0.0889 | PR-AUC=0.9947 (±0.0014) | F1=0.9623 | FPR=0.0295 | step=210
-     cand 2/3 | LogLoss=0.0907 | PR-AUC=0.9945 (±0.0013) | F1=0.9634 | FPR=0.0281 | step=270
-     cand 3/3 | LogLoss=0.0896 | PR-AUC=0.9945 (±0.0012) | F1=0.9649 | FPR=0.0281 | step=210
-     [guard] No candidate beat library default on 5-fold LogLoss -> keeping default.
+     cand 2/3 | LogLoss=0.0863 | PR-AUC=0.9950 (±0.0006) | F1=0.9650 | FPR=0.0297 | step=130
+     cand 3/3 | LogLoss=0.0905 | PR-AUC=0.9945 (±0.0010) | F1=0.9636 | FPR=0.0285 | step=250
+   [edge-warn] LightGBM.subsample=1 is at the UPPER edge (1) of its search range.
    threshold scan (5-fold OOF on full X_train) ...
-   best OOF F1=0.9653 at threshold=0.45 (default 0.5)
+   best OOF F1=0.9643 at threshold=0.45 (default 0.5)
    saved winner -> reports\tuning\parts\lightgbm.csv

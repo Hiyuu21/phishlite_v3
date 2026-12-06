@@ -1,4 +1,4 @@
-Run timestamp : 2026-12-04 01:16:37
+Run timestamp : 2026-12-06 19:28:27
 Command       : b_experiments.py
 Step: grouped | seeds [42, 101, 2026] | folds 5 | workers 22
 Training rows: 8,994 | features: 68
