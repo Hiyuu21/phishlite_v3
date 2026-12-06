@@ -43,7 +43,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score, confusion_matrix, f1_score, matthews_corrcoef, roc_auc_score,
 )
-from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
+from sklearn.model_selection import StratifiedKFold
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
@@ -117,17 +117,14 @@ CONTENT_FEATURES = [
 # --------------------------------------------------------------------------- #
 # Shared helpers (b_tuning.py / b_ensemble.py / b_evaluation.py import some of these)
 # --------------------------------------------------------------------------- #
-def get_train(drop_cols=None, with_urls: bool = False):
+def get_train(drop_cols=None):
     """Load CompPhish and return ONLY the training split.
 
     drop_cols=None -> config data.drop_cols (F7/F8 removed); [] keeps every feature.
-    with_urls=True additionally returns the training urls (needed for domain-grouped CV).
     """
     df = load_dataset()
     X_train, _, _, y_train, _, _ = train_val_test(df, seed=RANDOM_SEED, drop_cols=drop_cols)
     print(f"Training rows: {len(X_train):,} | features: {X_train.shape[1]}")
-    if with_urls:
-        return X_train, y_train, df.loc[X_train.index, "url"]
     return X_train, y_train
 
 
@@ -243,23 +240,18 @@ def fold_job(model: str, setting: str, cols: list[str], scaler: str, seed: int, 
         }
 
 
-def make_splits(X, y, seeds, folds, groups=None):
+def make_splits(X, y, seeds, folds):
     """[(seed, fold, train_idx, test_idx)] - identical for every setting -> paired comparison."""
     out = []
     for seed in seeds:
-        if groups is None:
-            cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
-            it = cv.split(X, y)
-        else:
-            cv = StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=seed)
-            it = cv.split(X, y, groups)
-        out += [(seed, f, tr, te) for f, (tr, te) in enumerate(it, start=1)]
+        cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
+        out += [(seed, f, tr, te) for f, (tr, te) in enumerate(cv.split(X, y), start=1)]
     return out
 
 
-def run_grid(cells, X, y, seeds, folds, n_jobs, groups=None, desc="CV jobs") -> pd.DataFrame:
+def run_grid(cells, X, y, seeds, folds, n_jobs, desc="CV jobs") -> pd.DataFrame:
     """cells = [(model, setting, columns, scaler_key)] -> long DataFrame of fold scores."""
-    splits = make_splits(X, y, seeds, folds, groups)
+    splits = make_splits(X, y, seeds, folds)
     jobs = [(m, s, c, sc, seed, f, tr, te) for (m, s, c, sc) in cells for (seed, f, tr, te) in splits]
     slow = {"SVM": 0, "MLP": 1, "CatBoost": 2, "k-NN": 3}
     jobs.sort(key=lambda j: slow.get(j[0], 9))
@@ -428,9 +420,8 @@ def run_collinearity(a, out_dir):
     all_no_leak = [c for c in X.columns if c not in LEAKAGE_CANDIDATES]
     kept = set(keep)
     keep_no_leak = [c for c in all_no_leak if c in kept]            # original column order; F7/F8 never carried forward
-    if not a.quick:       # the redundancy-pruned set IS the final feature set used by tuning, ensembling and evaluation
-        FEATURES_FINAL.parent.mkdir(parents=True, exist_ok=True)
-        FEATURES_FINAL.write_text("\n".join(keep_no_leak))
+    FEATURES_FINAL.parent.mkdir(parents=True, exist_ok=True)
+    FEATURES_FINAL.write_text("\n".join(keep_no_leak))
 
     before, vif_before = diagnose(X[all_no_leak])
     after, _ = diagnose(X[keep_no_leak])

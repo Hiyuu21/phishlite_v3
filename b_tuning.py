@@ -493,7 +493,7 @@ def get_data():
     df = load_dataset()
     X_train, X_val, _, y_train, y_val, _ = train_val_test(df, seed=RANDOM_SEED)
     if not Path(FEATURES_FILE).exists():
-        sys.exit(f"{FEATURES_FILE} not found. Run b_experiments.py reduction first.")
+        sys.exit(f"{FEATURES_FILE} not found. Run b_experiments.py collinearity first.")
     columns = Path(FEATURES_FILE).read_text().split()
     X_tr = X_train[columns]
     X_va = X_val[columns]

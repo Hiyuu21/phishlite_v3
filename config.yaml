@@ -16,7 +16,6 @@ run:
   jobs: null           # null = cores - 2 (main.py --jobs N, or [s] Settings in its menu, overrides it)
   tabnet_jobs: 1       # baseline only; GPU memory
   models: null         # null = all; or e.g. ["LightGBM", "k-NN"]
-  reduction_k: null    # null = 1-SE rule (gave 60 = every cluster representative)
 
 data:
   label_col: "label"
