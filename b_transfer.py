@@ -18,10 +18,11 @@ What it does
      Bootstrap CIs for both, and for the DROP (external - in-domain).
   5. Diagnostic only: the oracle-F1 threshold on the external set, to separate
      "ranking got worse" (ROC-AUC falls) from "threshold/calibration moved" (ROC-AUC holds, F1/FPR fall).
-  6. Optional --reverse: train on the external set, test on CompPhish test.
+  6. Optional --reverse: train on the external set, test on CompPhish test
+     (python b_transfer.py --reverse; full run only, ignored with --quick).
 
 Usage (run after b_tuning.py; put LegitPhish.csv next to the CompPhish file, or set paths.transfer_dataset):
-    python b_transfer.py            # full run: winning ensemble + its base models, CompPhish -> LegitPhish, 200 bootstraps
+    python b_transfer.py            # full run: winning ensemble + its base models, CompPhish -> LegitPhish, 100 bootstraps
     python b_transfer.py --quick    # winner of the *_quick artifacts, forward direction only, fewer bootstraps, *_quick folders
 Everything else is a constant in the SETTINGS block below.
 
@@ -76,7 +77,7 @@ USE_TUNED_PARAMS = True     # False = library defaults for every model
 N_BOOT_FULL, N_BOOT_QUICK = 100, 30   # each bootstrap draw is evaluated for every seed
 EXT_TEST_CAP = 50000        # max external rows used for evaluation (0 = all)
 EXT_TRAIN_CAP = 20000       # max external rows used for training in the reverse direction (0 = all)
-RUN_REVERSE_IN_FULL = False  # optional extra: also train on the external set and test on CompPhish (full run only)
+RUN_REVERSE_IN_FULL = False  # default for the reverse direction; the --reverse flag switches it on for one run
 POPULAR_TLDS = {"com", "org", "net", "edu", "gov", "io", "co", "uk", "de", "ca", "au", "info", "us"}
 SUSPICIOUS_EXT = (".exe", ".zip", ".rar", ".7z", ".apk", ".scr", ".bat", ".msi", ".jar", ".dmg", ".iso",
                   ".dll", ".bin", ".vbs", ".ps1", ".js")
@@ -588,13 +589,19 @@ def run(args, out_dir: Path) -> None:
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Cross-dataset robustness (transfer) test: full run or --quick.")
     p.add_argument("--quick", action="store_true", help="read the *_quick artifacts, forward direction only, one seed, fewer bootstraps")
-    quick = p.parse_args(argv).quick
+    p.add_argument("--reverse", action="store_true",
+                   help="also train on the external set (capped at EXT_TRAIN_CAP rows) and test on the CompPhish test split; "
+                        "ignored with --quick")
+    a = p.parse_args(argv)
+    quick = a.quick
+    if a.reverse and quick:
+        print("[note] --reverse is ignored with --quick (quick runs are forward-only).")
     if not EXTERNAL_PATH:
         sys.exit("No external dataset path configured.")
     return argparse.Namespace(
         quick=quick, external=EXTERNAL_PATH, ext_url_col=EXT_URL_COL, ext_label_col=EXT_LABEL_COL,
         ext_legit_value=EXT_LEGIT_VALUE, params="tuned" if USE_TUNED_PARAMS else "default",
-        reverse=RUN_REVERSE_IN_FULL and not quick, n_boot=N_BOOT_QUICK if quick else N_BOOT_FULL,
+        reverse=(a.reverse or RUN_REVERSE_IN_FULL) and not quick, n_boot=N_BOOT_QUICK if quick else N_BOOT_FULL,
         ext_test_cap=EXT_TEST_CAP, ext_train_cap=EXT_TRAIN_CAP,
     )
 

@@ -1,6 +1,6 @@
 """
 b_bias_variance.py - Fast Standalone Bias-Variance Curve Generator
-(Part A Raw 70-Feature Baseline vs. Part B Preprocessed 60-Feature Tuned).
+(Part A Raw 68-Feature Baseline vs. Part B Preprocessed 60-Feature Tuned).
 
 Speed optimizations:
   1. Incremental cache: reuses existing (Model, param) rows in bv_sweeps.csv unless --force is passed.
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 import time
 import warnings
 from pathlib import Path

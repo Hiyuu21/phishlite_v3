@@ -1,0 +1,235 @@
+Run timestamp : 2026-12-06 18:02:26
+Command       : b_evaluation.py
+Artifacts: artifacts | outputs: reports\final | part A raw row: True | all models: False | quick: False
+Fitting Part A raw baseline (CatBoost) on 68 raw features ...
+
+======================================================================
+SINGLE LOCKED TEST EVALUATION (n=2,999)
+======================================================================
+                Model  Features  Threshold  PR_AUC  PR_AUC_CI_low  PR_AUC_CI_high  LogLoss  TPR_at_1pct_FPR     F1    FPR    MCC  ROC_AUC   Brier
+Raw Part A (CatBoost)        68        0.5  0.9958         0.9943          0.9972   0.0795           0.9441 0.9671 0.0312 0.9384   0.9958 0.02176
+  Baseline (CatBoost)        60        0.5  0.9956         0.9940          0.9970   0.0813           0.9405 0.9685 0.0281 0.9410   0.9955 0.02196
+     Tuned (CatBoost)        60        0.5  0.9958         0.9942          0.9972   0.0784           0.9470 0.9710 0.0243 0.9457   0.9956 0.02123
+  Ensemble (weighted)        60        0.5  0.9961         0.9946          0.9974   0.0755           0.9484 0.9710 0.0250 0.9457   0.9960 0.02040
+
+PAIRED BOOTSTRAP OF DIFFERENCES (challenger - reference; LogLoss/FPR: negative = challenger better):
+                                  Comparison          Metric  Delta_mean   CI_low  CI_high  P_challenger_better  CI_excludes_0
+     Tuned (CatBoost) vs Baseline (CatBoost)          PR_AUC     0.00020 -0.00004  0.00045                0.947          False
+     Tuned (CatBoost) vs Baseline (CatBoost)         LogLoss    -0.00295 -0.00542 -0.00045                0.990           True
+     Tuned (CatBoost) vs Baseline (CatBoost)              F1     0.00245 -0.00002  0.00525                0.969          False
+     Tuned (CatBoost) vs Baseline (CatBoost)             FPR    -0.00374 -0.00750  0.00000                0.966          False
+     Tuned (CatBoost) vs Baseline (CatBoost) TPR_at_1pct_FPR     0.00159 -0.01156  0.01427                0.588          False
+     Ensemble (weighted) vs Tuned (CatBoost)          PR_AUC     0.00037  0.00003  0.00078                0.986           True
+     Ensemble (weighted) vs Tuned (CatBoost)         LogLoss    -0.00290 -0.00634 -0.00023                0.982           True
+     Ensemble (weighted) vs Tuned (CatBoost)              F1     0.00003 -0.00222  0.00241                0.530          False
+     Ensemble (weighted) vs Tuned (CatBoost)             FPR     0.00062 -0.00126  0.00261                0.182          False
+     Ensemble (weighted) vs Tuned (CatBoost) TPR_at_1pct_FPR     0.00483 -0.00503  0.01981                0.783          False
+  Ensemble (weighted) vs Baseline (CatBoost)          PR_AUC     0.00057  0.00017  0.00103                0.998           True
+  Ensemble (weighted) vs Baseline (CatBoost)         LogLoss    -0.00585 -0.00914 -0.00265                1.000           True
+  Ensemble (weighted) vs Baseline (CatBoost)              F1     0.00248 -0.00030  0.00537                0.952          False
+  Ensemble (weighted) vs Baseline (CatBoost)             FPR    -0.00312 -0.00683  0.00000                0.955          False
+  Ensemble (weighted) vs Baseline (CatBoost) TPR_at_1pct_FPR     0.00642 -0.00488  0.01873                0.851          False
+Baseline (CatBoost) vs Raw Part A (CatBoost)          PR_AUC    -0.00025 -0.00072  0.00019                0.135          False
+Baseline (CatBoost) vs Raw Part A (CatBoost)         LogLoss     0.00187 -0.00163  0.00542                0.149          False
+Baseline (CatBoost) vs Raw Part A (CatBoost)              F1     0.00136 -0.00144  0.00421                0.802          False
+Baseline (CatBoost) vs Raw Part A (CatBoost)             FPR    -0.00312 -0.00689  0.00000                0.943          False
+Baseline (CatBoost) vs Raw Part A (CatBoost) TPR_at_1pct_FPR    -0.00368 -0.01664  0.01151                0.251          False
+
+MCNEMAR'S TEST (locked test set; A = reference, B = challenger):
+                                  Comparison  A_only_correct  B_only_correct Statistic  p_value  Significant_0.05
+     Tuned (CatBoost) vs Baseline (CatBoost)               4              11      None 0.118469             False
+     Ensemble (weighted) vs Tuned (CatBoost)               5               5      None 1.000000             False
+  Ensemble (weighted) vs Baseline (CatBoost)               5              12      None 0.143463             False
+Baseline (CatBoost) vs Raw Part A (CatBoost)               6              10      None 0.454498             False
+Saved calibration & DET plot -> reports\final\calibration_and_det.png
+
+GENERALIZATION GAP (Binary Cross-Entropy; gap = Test - Train):
+                Model  Train_BCE  Test_BCE    Gap
+Raw Part A (CatBoost)     0.0408    0.0795 0.0386
+  Baseline (CatBoost)     0.0413    0.0813 0.0400
+     Tuned (CatBoost)     0.0257    0.0784 0.0527
+  Ensemble (weighted)     0.0312    0.0755 0.0442
+Saved generalization gap plot -> reports\final\final_generalization_gap_bce.png
+
+======================================================================
+ROBUSTNESS, STRESS TESTS & ERROR ANALYSIS
+======================================================================
+Feature split: 39 URL-side (URL-based + Brand-jacking) | 21 content-based (needs an HTML fetch)
+Training URL-only deployable model (CatBoost) on 39 lexical features ...
+
+ROBUSTNESS & STRESS TEST SUMMARY (locked test set):
+                                          Condition     F1    FPR    MCC  ROC_AUC  PR_AUC  LogLoss  TPR_at_1pct_FPR
+                        Full ensemble (60 features) 0.9710 0.0250 0.9457   0.9960  0.9961   0.0755           0.9484
+                    URL-only CatBoost (39 features) 0.9390 0.0568 0.8855   0.9867  0.9869   0.1427           0.8653
+ HTML fetch failure (25% of pages -> empty content) 0.9558 0.0437 0.9170   0.9926  0.9926   0.1081           0.8904
+ HTML fetch failure (50% of pages -> empty content) 0.9434 0.0543 0.8936   0.9898  0.9898   0.1305           0.8660
+HTML fetch failure (100% of pages -> empty content) 0.9184 0.0805 0.8462   0.9805  0.9802   0.1822           0.7865
+                   URL drift noise (sigma=0.10 std) 0.9687 0.0243 0.9417   0.9949  0.9948   0.0870           0.9377
+                   URL drift noise (sigma=0.25 std) 0.9552 0.0381 0.9162   0.9925  0.9917   0.1111           0.8632
+
+SUBGROUP SLICE PERFORMANCE (winning ensemble on test set):
+                           Slice    n  Phish_pct     F1    FPR    FNR
+         URL has no query params 2843      0.460 0.9716 0.0221 0.0306
+            URL has query params  156      0.571 0.9617 0.0896 0.0112
+ short URL (below median length) 1468      0.142 0.8983 0.0111 0.1298
+long URL (median length or more) 1531      0.776 0.9832 0.0758 0.0118
+    brand-jacking signal present   51      0.980 0.9691 0.0000 0.0600
+       external HTML form action  220      0.441 0.9948 0.0000 0.0103
+
+MISCLASSIFICATION PROFILE: Winning Ensemble (Test)
+  FP_vs_TN: 40 error rows vs 1563 reference rows
+Script_loaded_from_ext_domain   -0.857
+count_www                       -0.856
+hidden_elements_html            -0.856
+no_of_hyperlinks                -0.813
+no_of_Images                    -0.806
+title_mismatch_with_domain       0.712
+is_header_mismatch              -0.637
+uses_https                      -0.611
+is_copyright_mismatch            0.559
+suspicious_inline_js            -0.517
+  FN_vs_TP: 41 error rows vs 1355 reference rows
+url_entropy                   -1.147
+domain_length                 -1.042
+no_of_empty_links              0.955
+presence_of_free_hosting      -0.852
+average_length_of_words       -0.845
+no_of_dots                    -0.793
+fake_tld                       0.748
+numeric_proportion            -0.739
+shortest_word_length          -0.653
+url_has_high_risk_extension   -0.638
+
+ENSEMBLE vs EACH BASE MODEL (paired bootstrap, threshold-free metrics):
+                             Comparison          Metric  Delta_mean   CI_low  CI_high  P_challenger_better  CI_excludes_0
+Ensemble (weighted) vs Member: CatBoost          PR_AUC     0.00037  0.00003  0.00078                0.986           True
+Ensemble (weighted) vs Member: CatBoost         LogLoss    -0.00290 -0.00634 -0.00023                0.982           True
+Ensemble (weighted) vs Member: CatBoost TPR_at_1pct_FPR     0.00483 -0.00503  0.01981                0.783          False
+     Ensemble (weighted) vs Member: MLP          PR_AUC     0.00207  0.00045  0.00512                1.000           True
+     Ensemble (weighted) vs Member: MLP         LogLoss    -0.01252 -0.02285 -0.00473                1.000           True
+     Ensemble (weighted) vs Member: MLP TPR_at_1pct_FPR     0.01384 -0.01037  0.04235                0.838          False
+
+======================================================================
+APPLES-TO-APPLES: FULL vs URL-ONLY FEATURE SET
+======================================================================
+Fitting Part A raw (CatBoost) and Part B default on the URL-only columns ...
+  refitting weighted ensemble of ['CatBoost', 'MLP'] on 39 features (train OOF + final fit) ...
+  URL-only blend weights: {'CatBoost': 0.6414, 'MLP': 0.3586}
+Fitting Part A raw baseline (CatBoost) on 60 raw features ...
+Fitting Part A raw baseline (CatBoost) on 39 raw features ...
+
+LOCKED TEST SET, SAME ROWS FOR EVERY MODEL:
+Feature_set      Stage  Features  Threshold   Brier     F1    FPR    MCC  ROC_AUC  PR_AUC  LogLoss  TPR_at_1pct_FPR
+    Full 60 Part A raw        60        0.5 0.02197 0.9685 0.0281 0.9410   0.9955  0.9956   0.0813           0.9405
+    Full 60    Default        60        0.5 0.02196 0.9685 0.0281 0.9410   0.9955  0.9956   0.0813           0.9405
+    Full 60      Tuned        60        0.5 0.02123 0.9710 0.0243 0.9457   0.9956  0.9958   0.0784           0.9470
+    Full 60   Ensemble        60        0.5 0.02040 0.9710 0.0250 0.9457   0.9960  0.9961   0.0755           0.9484
+URL-only 39 Part A raw        39        0.5 0.04198 0.9386 0.0561 0.8848   0.9866  0.9867   0.1445           0.8524
+URL-only 39    Default        39        0.5 0.04198 0.9386 0.0561 0.8848   0.9866  0.9867   0.1445           0.8524
+URL-only 39      Tuned        39        0.5 0.04135 0.9390 0.0568 0.8855   0.9867  0.9869   0.1427           0.8653
+URL-only 39   Ensemble        39        0.5 0.03984 0.9415 0.0543 0.8902   0.9876  0.9878   0.1378           0.8560
+
+PAIRED BOOTSTRAP (challenger - reference; LogLoss: negative = challenger better):
+                                        Comparison          Metric  Delta_mean   CI_low  CI_high  P_challenger_better  CI_excludes_0
+         Default [Full 60] vs Part A raw [Full 60]          PR_AUC     0.00000  0.00000  0.00000                0.399          False
+         Default [Full 60] vs Part A raw [Full 60]         LogLoss    -0.00000 -0.00001  0.00001                0.643          False
+         Default [Full 60] vs Part A raw [Full 60] TPR_at_1pct_FPR    -0.00000  0.00000  0.00000                0.000          False
+              Tuned [Full 60] vs Default [Full 60]          PR_AUC     0.00020 -0.00004  0.00045                0.947          False
+              Tuned [Full 60] vs Default [Full 60]         LogLoss    -0.00295 -0.00542 -0.00045                0.990           True
+              Tuned [Full 60] vs Default [Full 60] TPR_at_1pct_FPR     0.00159 -0.01156  0.01427                0.588          False
+             Ensemble [Full 60] vs Tuned [Full 60]          PR_AUC     0.00037  0.00003  0.00078                0.986           True
+             Ensemble [Full 60] vs Tuned [Full 60]         LogLoss    -0.00290 -0.00634 -0.00023                0.982           True
+             Ensemble [Full 60] vs Tuned [Full 60] TPR_at_1pct_FPR     0.00483 -0.00503  0.01981                0.783          False
+           Ensemble [Full 60] vs Default [Full 60]          PR_AUC     0.00057  0.00017  0.00103                0.998           True
+           Ensemble [Full 60] vs Default [Full 60]         LogLoss    -0.00585 -0.00914 -0.00265                1.000           True
+           Ensemble [Full 60] vs Default [Full 60] TPR_at_1pct_FPR     0.00642 -0.00488  0.01873                0.851          False
+        Ensemble [Full 60] vs Part A raw [Full 60]          PR_AUC     0.00057  0.00017  0.00103                0.998           True
+        Ensemble [Full 60] vs Part A raw [Full 60]         LogLoss    -0.00585 -0.00915 -0.00265                1.000           True
+        Ensemble [Full 60] vs Part A raw [Full 60] TPR_at_1pct_FPR     0.00642 -0.00488  0.01873                0.851          False
+ Default [URL-only 39] vs Part A raw [URL-only 39]          PR_AUC    -0.00000 -0.00000  0.00000                0.152          False
+ Default [URL-only 39] vs Part A raw [URL-only 39]         LogLoss     0.00000  0.00000  0.00001                0.000          False
+ Default [URL-only 39] vs Part A raw [URL-only 39] TPR_at_1pct_FPR     0.00000  0.00000  0.00000                0.000          False
+      Tuned [URL-only 39] vs Default [URL-only 39]          PR_AUC     0.00021 -0.00035  0.00076                0.768          False
+      Tuned [URL-only 39] vs Default [URL-only 39]         LogLoss    -0.00180 -0.00458  0.00108                0.889          False
+      Tuned [URL-only 39] vs Default [URL-only 39] TPR_at_1pct_FPR     0.01344 -0.00833  0.04179                0.806          False
+     Ensemble [URL-only 39] vs Tuned [URL-only 39]          PR_AUC     0.00089  0.00022  0.00167                0.996           True
+     Ensemble [URL-only 39] vs Tuned [URL-only 39]         LogLoss    -0.00494 -0.00857 -0.00160                0.998           True
+     Ensemble [URL-only 39] vs Tuned [URL-only 39] TPR_at_1pct_FPR     0.00019 -0.02368  0.02833                0.480          False
+   Ensemble [URL-only 39] vs Default [URL-only 39]          PR_AUC     0.00110  0.00044  0.00182                1.000           True
+   Ensemble [URL-only 39] vs Default [URL-only 39]         LogLoss    -0.00674 -0.01003 -0.00355                1.000           True
+   Ensemble [URL-only 39] vs Default [URL-only 39] TPR_at_1pct_FPR     0.01363 -0.01293  0.04565                0.814          False
+Ensemble [URL-only 39] vs Part A raw [URL-only 39]          PR_AUC     0.00110  0.00044  0.00182                1.000           True
+Ensemble [URL-only 39] vs Part A raw [URL-only 39]         LogLoss    -0.00674 -0.01003 -0.00355                1.000           True
+Ensemble [URL-only 39] vs Part A raw [URL-only 39] TPR_at_1pct_FPR     0.01363 -0.01293  0.04565                0.814          False
+      Ensemble [URL-only 39] vs Ensemble [Full 60]          PR_AUC    -0.00835 -0.01090 -0.00580                0.000           True
+      Ensemble [URL-only 39] vs Ensemble [Full 60]         LogLoss     0.06232  0.04843  0.07556                0.000           True
+      Ensemble [URL-only 39] vs Ensemble [Full 60] TPR_at_1pct_FPR    -0.08658 -0.13158 -0.05205                0.000           True
+            Tuned [URL-only 39] vs Tuned [Full 60]          PR_AUC    -0.00887 -0.01167 -0.00629                0.000           True
+            Tuned [URL-only 39] vs Tuned [Full 60]         LogLoss     0.06436  0.04994  0.07914                0.000           True
+            Tuned [URL-only 39] vs Tuned [Full 60] TPR_at_1pct_FPR    -0.08194 -0.13499 -0.04501                0.000           True
+
+IS THE ENSEMBLE BETTER THAN THE TUNED SINGLE MODEL? (threshold-free metrics, 95% paired CI)
+  Full 60        PR_AUC           delta=+0.00037 [+0.00003, +0.00078] -> significantly BETTER
+  Full 60        LogLoss          delta=-0.00290 [-0.00634, -0.00023] -> significantly BETTER
+  Full 60        TPR_at_1pct_FPR  delta=+0.00483 [-0.00503, +0.01981] -> not distinguishable from the tuned single model
+  URL-only 39    PR_AUC           delta=+0.00089 [+0.00022, +0.00167] -> significantly BETTER
+  URL-only 39    LogLoss          delta=-0.00494 [-0.00857, -0.00160] -> significantly BETTER
+  URL-only 39    TPR_at_1pct_FPR  delta=+0.00019 [-0.02368, +0.02833] -> not distinguishable from the tuned single model
+Saved feature-set comparison plot -> reports\final\feature_set_comparison.png
+Sheets kept in the run log only (not in the workbook): ['Ensemble_vs_Members', 'FeatureSet_Paired', 'Ensemble_CV']
+Saved consolidated Excel report -> C:\Users\jinxl\Downloads\phishlite_v3\reports\final\final_results.xlsx (sheets: ['Test_Results', 'Paired_Deltas', 'McNemar', 'Robustness', 'FeatureSet_Comparison'])
+Updated single bundle -> C:\Users\jinxl\Downloads\phishlite_v3\artifacts\models.joblib
+Updated metadata      -> C:\Users\jinxl\Downloads\phishlite_v3\artifacts\metadata.json
+
+======================================================================
+INTERPRETABILITY
+======================================================================
+
+GROUPED PERMUTATION IMPORTANCE (test set F1 drop):
+        Group  n_features  F1_drop_mean  F1_drop_std
+    URL-based          35        0.3692       0.0045
+Content-based          21        0.1665       0.0035
+Brand-jacking           4        0.0038       0.0006
+Saved grouped importance plot -> reports\final\grouped_permutation_importance.png
+
+SHAP GLOBAL IMPORTANCE (CatBoost, n=500): mean |SHAP value|, top 15
+no_of_hyperlinks              1.6956
+count_www                     1.1286
+domain_length                 0.7818
+title_mismatch_with_domain    0.7258
+url_length                    0.6891
+no_of_external_links          0.4869
+presence_of_free_hosting      0.4837
+numeric_proportion            0.4483
+url_entropy                   0.4417
+shortest_word_length          0.3609
+is_copyright_mismatch         0.3238
+no_of_Images                  0.3211
+average_length_of_words       0.2658
+hostname_digit_ratio          0.2658
+uses_https                    0.2467
+Saved SHAP summary -> reports\final\shap_summary.png
+
+SHAP LOCAL EXPLANATION: tp_phishing (true=1, pred=1); top 8 contributions (log-odds)
+  presence_of_free_hosting         value=     2.608  SHAP=+2.243
+  no_of_hyperlinks                 value=   -0.7541  SHAP=+1.595
+  count_www                        value=   -0.6884  SHAP=+0.938
+  title_mismatch_with_domain       value=    0.6926  SHAP=+0.539
+  url_length                       value=   -0.2864  SHAP=-0.523
+  no_of_external_links             value=   -0.7629  SHAP=+0.496
+  no_of_Images                     value=    -0.661  SHAP=+0.333
+  Script_loaded_from_ext_domain    value=    -1.165  SHAP=+0.310
+
+SHAP LOCAL EXPLANATION: misclassified (true=1, pred=0); top 8 contributions (log-odds)
+  url_length                       value=    -1.015  SHAP=-1.374
+  shortest_word_length             value=    0.6402  SHAP=+1.060
+  no_of_hyperlinks                 value=   -0.8376  SHAP=+0.825
+  domain_length                    value=   -0.7699  SHAP=-0.733
+  count_www                        value=   -0.6884  SHAP=+0.621
+  no_of_selfreference_links        value=     1.249  SHAP=-0.571
+  total_words_url                  value=    -1.022  SHAP=-0.521
+  url_entropy                      value=   -0.7738  SHAP=-0.457
+
+Saved to C:\Users\jinxl\Downloads\phishlite_v3\reports\final: final_results.xlsx (sheets ['Test_Results', 'Paired_Deltas', 'McNemar', 'Robustness', 'FeatureSet_Comparison', 'All_Models_Test']) and plots ['calibration_and_det', 'final_generalization_gap_bce', 'feature_set_comparison', 'grouped_permutation_importance', 'shap_summary', 'all_models_test_comparison']; every other table and diagnostic is in the run log (logs/).
+
+Done. Outputs in C:\Users\jinxl\Downloads\phishlite_v3\reports\final

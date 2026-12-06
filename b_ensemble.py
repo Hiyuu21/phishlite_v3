@@ -48,6 +48,11 @@ RESULTS_FILE = Path(CFG["paths"]["tuning_dir"]) / "tuning_results.csv"
 POOL_MODE = "family"   # "family": best tuned model of each family | "topk": top TOP_K_POOL by PR-AUC
 TOP_K_POOL = 5
 
+# Selection rule (blueprint E4). LogLoss is the FITTING criterion everywhere (tuning objective, blend weights,
+# stacking meta-learner); PR-AUC is the SELECTION / reporting criterion, with LogLoss as the tie-breaker.
+# Winner = the smallest ensemble whose PR-AUC is within PARSIMONY_SE standard errors of the best row.
+PARSIMONY_SE = 1.0
+
 # Must match the models in b_tuning.ORDER (Random Forest is no longer tuned; CatBoost replaced it).
 FAMILIES = {
     "Linear / probabilistic": ["Logistic Regression", "Linear SVM"],
@@ -73,8 +78,16 @@ def _to_logit(P: np.ndarray) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # Reusable wrapper saved to artifacts/models.joblib
 # --------------------------------------------------------------------------- #
+MIN_BLEND_WEIGHT = 0.02   # weighted blend: a member whose weight is below this counts as 0.0 and is dropped
+
+
 class EnsembleModel:
-    """Unified wrapper for hard voting, soft voting, weighted blending, and logit stacking."""
+    """Unified wrapper for hard voting, soft voting, weighted blending, and logit stacking.
+
+    Weighted blend: members whose learned weight is ~0 (< MIN_BLEND_WEIGHT; SLSQP often returns 5e-17 instead
+    of exactly 0) are dropped on construction and the rest renormalised to sum to 1, so a zero-weight model is
+    never fitted into the saved ensemble, never scored at inference and never listed in the GUI.
+    """
 
     def __init__(
         self,
@@ -93,6 +106,29 @@ class EnsembleModel:
         self.threshold = float(threshold)
         self.weights = None if weights is None else np.asarray(weights, dtype=float)
         self.meta_model = meta_model
+        self.dropped_names: list[str] = []
+        self.prune_zero_weights()
+
+    def prune_zero_weights(self, tol: float = MIN_BLEND_WEIGHT) -> list[str]:
+        """Weighted blend only: drop members with weight < tol and renormalise the rest. In place; returns the dropped names.
+
+        Voting has no weights (every member counts by design) and the stacking meta-learner needs a refit to lose a
+        column, so both are left untouched. Also callable on an already-unpickled ensemble.
+        """
+        if self.method != "weighted" or self.weights is None:
+            return []
+        keep = self.weights >= tol
+        if keep.all() or not keep.any():
+            return []
+        dropped = [n for n, k in zip(self.base_names, keep) if not k]
+        self.base_names = [n for n, k in zip(self.base_names, keep) if k]
+        self.base_models = [m for m, k in zip(self.base_models, keep) if k]
+        kept_w = self.weights[keep]
+        self.weights = kept_w / kept_w.sum()
+        self.dropped_names = list(getattr(self, "dropped_names", [])) + dropped
+        print(f"  [ensemble] dropped zero-weight member(s) {dropped} (weight < {tol:g}); "
+              f"active: {dict(zip(self.base_names, np.round(self.weights, 4).tolist()))}")
+        return dropped
 
     def _base_matrix(self, X) -> np.ndarray:
         cols = [m.predict_proba(X)[:, 1] for m in self.base_models]
@@ -182,7 +218,10 @@ def fit_blend_weights(P: np.ndarray, y: np.ndarray) -> np.ndarray:
         constraints={"type": "eq", "fun": lambda w: np.sum(w) - 1.0},
         method="SLSQP",
     )
-    return res.x if res.success else np.full(k, 1.0 / k)
+    if not res.success:
+        print(f"  [warn] SLSQP blend-weight fit failed ({res.message}); using equal weights")
+        return np.full(k, 1.0 / k)
+    return res.x
 
 
 def make_meta_learner() -> LogisticRegressionCV:
@@ -348,12 +387,30 @@ def run_ensemble(quick: bool = False) -> None:
     # 3. Pick winning ensemble (excluding single-model benchmark rows) & compare vs best single
     ens_only = results[results["Method"] != "single"].reset_index(drop=True)
     single_best = results[results["Method"] == "single"].iloc[0]
-    winner = ens_only.iloc[0]
+
+    # E4 parsimony rule: the raw top row can win on fold noise and drag in members that add nothing.
+    # Take the smallest ensemble within PARSIMONY_SE standard errors of the best PR-AUC, then best LogLoss.
+    top_row = ens_only.iloc[0]
+    n_folds = make_cv().get_n_splits()
+    se = float(top_row["PR_AUC_std"]) / np.sqrt(n_folds)
+    cutoff = float(top_row["PR_AUC"]) - PARSIMONY_SE * se
+    eligible = ens_only[ens_only["PR_AUC"] >= cutoff]
+    winner = eligible.sort_values(["Size", "LogLoss", "PR_AUC"], ascending=[True, True, False]).iloc[0]
+    print(
+        f"\nSELECTION RULE (E4): smallest ensemble within {PARSIMONY_SE:g} SE of the best PR-AUC, then lowest LogLoss\n"
+        f"  best row : {top_row['Method']} ({top_row['Models']}) PR-AUC={top_row['PR_AUC']:.4f} "
+        f"| fold SD={top_row['PR_AUC_std']:.4f} | SE={se:.4f} | cutoff={cutoff:.4f}\n"
+        f"  eligible : {len(eligible)} of {len(ens_only)} ensembles\n"
+        f"  chosen   : {winner['Method']} ({winner['Models']}) size={int(winner['Size'])} "
+        f"PR-AUC={winner['PR_AUC']:.4f} LogLoss={winner['LogLoss']:.4f}"
+        + ("" if winner.name == top_row.name else "  <- differs from the raw top row")
+    )
 
     win_method = winner["Method"]
     win_combo = tuple(winner["Models"].split(" + "))
     win_oof = oof_store[(win_method, win_combo)]
     win_threshold = 0.5 if win_method == "hard" else tune_threshold(y_train, win_oof)
+    oof_at_thr = all_metrics(y_train, win_oof, threshold=win_threshold)
 
     print(
         f"\nWINNING ENSEMBLE: {win_method.upper()} ({' + '.join(win_combo)}) | threshold={win_threshold}\n"
@@ -428,6 +485,10 @@ def run_ensemble(quick: bool = False) -> None:
     # 6. Fit & save Baseline (default) and Best Tuned Single model for b_evaluation.py
     best_row = all_tuned.iloc[0]
     best_single_name = best_row["Model"]
+    if best_single_name != str(single_best["Models"]):
+        print(f"  [warn] best-single mismatch: tuning table says '{best_single_name}' (Tuned_PR_AUC), "
+              f"pool OOF says '{single_best['Models']}' (OOF PR_AUC). metadata 'best_single_model' uses the tuning "
+              f"table; the paired comparison above uses the pool OOF winner.")
     best_single_params = params_from_text(best_row["Best_params"])
     best_single_thresh = 0.5 if pd.isna(best_row["Threshold"]) else float(best_row["Threshold"])
 
@@ -445,17 +506,25 @@ def run_ensemble(quick: bool = False) -> None:
         "ensemble_method": win_method,
         "ensemble_models": list(win_combo),
         "ensemble_threshold": win_threshold,
+        # ensemble_models / ensemble_weights = the WINNING combination and its learned weights (aligned, zeros included);
+        # b_evaluation refits from this combination. The *_active_* keys are what the saved ensemble really uses.
         "ensemble_weights": None if weights is None else [round(float(w), 4) for w in weights],
+        "ensemble_active_models": list(ensemble.base_names),
+        "ensemble_active_weights": None if ensemble.weights is None else [round(float(w), 4) for w in ensemble.weights],
         "ensemble_oof_metrics": {
             "PR_AUC": round(float(winner["PR_AUC"]), 4),
             "LogLoss": round(float(winner["LogLoss"]), 4),
-            "F1": round(float(winner["F1"]), 4),
-            "FPR": round(float(winner["FPR"]), 4),
-            "MCC": round(float(winner["MCC"]), 4),
+                        "F1": round(float(oof_at_thr["F1"]), 4),
+            "FPR": round(float(oof_at_thr["FPR"]), 4),
+            "MCC": round(float(oof_at_thr["MCC"]), 4),
+            "threshold": win_threshold,
         },
         "ensemble_val_metrics": {k: round(float(v), 4) for k, v in val_metrics.items()},
         "ensemble_vs_best_single_paired": paired,
         "pool_mode": POOL_MODE,
+        "selection_rule": f"smallest ensemble within {PARSIMONY_SE:g} SE of best OOF PR-AUC, then lowest LogLoss",
+        "raw_top_ensemble": {"method": str(top_row["Method"]), "models": str(top_row["Models"]),
+                             "PR_AUC": round(float(top_row["PR_AUC"]), 4)},
     }
     bundle = {
         "baseline": baseline_model,

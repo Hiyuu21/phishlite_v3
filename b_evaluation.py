@@ -5,18 +5,21 @@ stress tests, error analysis, interpretability (grouped permutation importance +
 multi-sheet Excel reporting (<final_dir>/final_results.xlsx).
 
 Models compared on the locked test set (same rows, same metrics):
-    Raw Part A (X)  - a_baseline.py library defaults, raw features, ALL columns   (skipped if X cannot be rebuilt)
+    Raw Part A (X)  - a_baseline.py library defaults, raw features, all columns kept by load.py (F7/F8 dropped)   (skipped if X cannot be rebuilt)
     Baseline (X)    - library defaults inside the Part B pipeline (scaled, final features)
     Tuned (X)       - Optuna winner of the same pipeline, with its tuned threshold
     Ensemble (m)    - winning ensemble from b_ensemble.py
-where X is the best single model by Tuned_PR_AUC. "Tuned vs Baseline" therefore isolates the tuning effect.
+where X is the best single model by Tuned_PR_AUC.
+An apples-to-apples block then repeats Raw / Default / Tuned / Ensemble on the FULL final feature set and on the
+URL-only subset (sheets FeatureSet_Comparison / FeatureSet_Paired, plot feature_set_comparison.png); skip it with --no-feature-sets. "Tuned vs Baseline" therefore isolates the tuning effect.
 
 Usage (run after b_ensemble.py):
     python b_evaluation.py            # reads <artifacts_dir>/models.joblib
     python b_evaluation.py --quick    # reads/writes the *_quick folders
     python b_evaluation.py --all-models   # also compares raw / default / tuned for EVERY tuned model (slower)
 
-Every run writes a log to <final_dir>/logs/.
+Every run writes a log to <final_dir>/logs/ holding EVERY table and diagnostic. Only the headline results are also
+saved as files (KEEP_SHEETS / KEEP_PLOTS below); the rest stay in the log only.
 """
 from __future__ import annotations
 
@@ -59,6 +62,19 @@ N_SHAP_SAMPLES = 500
 INCLUDE_PART_A_RAW = True                      # add the raw Part A baseline as the first row of the comparison
 URL_SIDE_GROUPS = {"URL-based", "Brand-jacking"}   # feature groups computable without fetching the page
 
+# --- Output policy -------------------------------------------------------------------------------------------------
+# Everything is printed, so it is all in the run log. Only the items below are ALSO saved as files; edit to keep more.
+# app.py reads the FeatureSet_Comparison sheet and calibration_and_det.png, so keep those two.
+KEEP_SHEETS = ("Test_Results", "Paired_Deltas", "McNemar", "Robustness", "FeatureSet_Comparison", "All_Models_Test")
+KEEP_PLOTS = ("calibration_and_det", "final_generalization_gap_bce", "feature_set_comparison",
+              "grouped_permutation_importance", "shap_summary", "all_models_test_comparison")
+# Log-only by default: sheets FeatureSet_Paired, Ensemble_vs_Members, All_Models_Deltas, Ensemble_CV (= ensemble_results.csv);
+# plots shap_waterfall_tp_phishing / shap_waterfall_misclassified (their top contributions are printed instead).
+
+
+def keep_plot(name: str) -> bool:
+    return name in KEEP_PLOTS
+
 
 def set_paths(quick: bool) -> None:
     global OUT_DIR, ARTIFACT_DIR
@@ -98,7 +114,7 @@ def _eval_metrics(y_true: np.ndarray, proba: np.ndarray, threshold: float) -> di
 
 
 def bootstrap_ci(y_true: np.ndarray, proba: np.ndarray, threshold: float, n_boot: int = N_BOOTSTRAP) -> dict:
-    """95% bootstrap confidence intervals for all 6 metrics."""
+    """95% bootstrap confidence intervals for all 7 metrics (5 standard + LogLoss + TPR_at_1pct_FPR)."""
     rng = np.random.default_rng(RANDOM_SEED)
     n = len(y_true)
     samples = []
@@ -220,6 +236,10 @@ def export_final_workbook(
     ens_csv = out_dir / "ensemble_results.csv"
     if ens_csv.exists():
         sheets["Ensemble_CV"] = pd.read_csv(ens_csv).round(4)
+    log_only = [s for s in sheets if s not in KEEP_SHEETS]
+    sheets = {s: df for s, df in sheets.items() if s in KEEP_SHEETS}
+    if log_only:
+        print(f"Sheets kept in the run log only (not in the workbook): {log_only}")
 
     try:
         with pd.ExcelWriter(xlsx_path, engine="openpyxl") as writer:
@@ -305,9 +325,10 @@ def test_evaluation(
     ax_det.grid(alpha=0.25)
 
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "calibration_and_det.png", dpi=150)
+    if keep_plot("calibration_and_det"):
+        fig.savefig(OUT_DIR / "calibration_and_det.png", dpi=150)
+        print(f"Saved calibration & DET plot -> {OUT_DIR / 'calibration_and_det.png'}")
     plt.close(fig)
-    print(f"Saved calibration & DET plot -> {OUT_DIR / 'calibration_and_det.png'}")
     return results, mc_df, paired_df, {"probas": probas, "preds": preds}
 
 
@@ -328,6 +349,12 @@ def plot_final_generalization_gap(
         tr_bce = _bce(y_tr_arr, spec["model"].predict_proba(X_train_full[spec["cols"]])[:, 1])
         te_bce = _bce(y_te_arr, test_probas[label])
         points.append((label, te_bce, tr_bce))
+
+    print("\nGENERALIZATION GAP (Binary Cross-Entropy; gap = Test - Train):")
+    print(pd.DataFrame([{"Model": lb, "Train_BCE": round(tr, 4), "Test_BCE": round(te, 4), "Gap": round(te - tr, 4)}
+                        for lb, te, tr in points]).to_string(index=False))
+    if not keep_plot("final_generalization_gap_bce"):
+        return
 
     lim = max(0.14, max(max(x, y) for _, x, y in points) * 1.28)
     pad = lim * 0.05
@@ -460,9 +487,8 @@ def robustness(
         for c in drift_cols:
             col_std = float(X_train_full[c].std())
             if col_std > 0:
-                valid = X_noisy[c] != -1
-                jitter = rng.normal(0.0, noise_std * col_std, size=int(valid.sum()))
-                X_noisy.loc[valid, c] = np.maximum(0.0, X_noisy.loc[valid, c] + jitter)
+                jitter = rng.normal(0.0, noise_std * col_std, size=len(X_noisy))
+                X_noisy[c] = np.maximum(0.0, X_noisy[c] + jitter)
         p_noisy = ensemble.predict_proba(X_noisy)[:, 1]
         robust_rows.append({"Condition": f"URL drift noise (sigma={noise_std:.2f} std)",
                             **_eval_metrics(y_arr, p_noisy, ens_thresh)})
@@ -505,7 +531,7 @@ def robustness(
 def grouped_permutation_importance(
     ensemble: EnsembleModel, X_test: pd.DataFrame, y_test: pd.Series, n_repeats: int = 5
 ) -> None:
-    """Shuffle each entire URL feature group together to measure F1 drop without collinearity bias."""
+    """Shuffle each entire feature group (URL-based, Brand-jacking, Content-based) together to measure the F1 drop without collinearity bias."""
     y_arr = np.asarray(y_test)
     base_f1 = f1_score(y_arr, ensemble.predict(X_test))
     groups: dict[str, list[str]] = {}
@@ -532,6 +558,8 @@ def grouped_permutation_importance(
     print("\nGROUPED PERMUTATION IMPORTANCE (test set F1 drop):")
     print(df.round(4).to_string(index=False))
 
+    if not keep_plot("grouped_permutation_importance"):
+        return
     fig, ax = plt.subplots(figsize=(6.8, 3.8))
     order = df.iloc[::-1]
     ax.barh(order["Group"], order["F1_drop_mean"], xerr=order["F1_drop_std"], color="#4c78a8", alpha=0.85)
@@ -589,14 +617,18 @@ def shap_analysis(ensemble: EnsembleModel, tuned_model, X_test: pd.DataFrame, y_
 
     sv_pos = sv[:, :, 1] if sv.values.ndim == 3 else sv
 
-    # Global beeswarm summary plot
-    plt.figure(figsize=(8.5, 5.5))
-    shap.plots.beeswarm(sv_pos, max_display=15, show=False)
-    plt.title(f"SHAP global feature impact ({name}, n={sample_n})")
-    plt.tight_layout()
-    plt.savefig(OUT_DIR / "shap_summary.png", dpi=150, bbox_inches="tight")
-    plt.close()
-    print(f"Saved SHAP summary -> {OUT_DIR / 'shap_summary.png'}")
+    # Global importance: always logged; the beeswarm image is saved only if kept
+    mean_abs = pd.Series(np.abs(sv_pos.values).mean(axis=0), index=X_disp.columns).nlargest(15)
+    print(f"\nSHAP GLOBAL IMPORTANCE ({name}, n={sample_n}): mean |SHAP value|, top 15")
+    print(mean_abs.round(4).to_string())
+    if keep_plot("shap_summary"):
+        plt.figure(figsize=(8.5, 5.5))
+        shap.plots.beeswarm(sv_pos, max_display=15, show=False)
+        plt.title(f"SHAP global feature impact ({name}, n={sample_n})")
+        plt.tight_layout()
+        plt.savefig(OUT_DIR / "shap_summary.png", dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"Saved SHAP summary -> {OUT_DIR / 'shap_summary.png'}")
 
     # Local waterfall plots: 1 correctly caught phishing (TP) + 1 error (FP or FN)
     preds = pipe.predict(X_sub)
@@ -607,13 +639,18 @@ def shap_analysis(ensemble: EnsembleModel, tuned_model, X_test: pd.DataFrame, y_
         if len(idxs) == 0:
             continue
         i = int(idxs[0])
-        plt.figure(figsize=(8.5, 4.8))
-        shap.plots.waterfall(sv_pos[i], max_display=12, show=False)
-        plt.title(f"SHAP local explanation: {tag} (true={y_sub[i]}, pred={preds[i]})")
-        plt.tight_layout()
-        plt.savefig(OUT_DIR / f"shap_waterfall_{tag}.png", dpi=150, bbox_inches="tight")
-        plt.close()
-        print(f"Saved SHAP waterfall -> {OUT_DIR / f'shap_waterfall_{tag}.png'}")
+        contrib = sv_pos.values[i]
+        print(f"\nSHAP LOCAL EXPLANATION: {tag} (true={y_sub[i]}, pred={preds[i]}); top 8 contributions (log-odds)")
+        for j in np.argsort(-np.abs(contrib))[:8]:
+            print(f"  {X_disp.columns[j]:<32s} value={X_disp.iloc[i, j]:>10.4g}  SHAP={contrib[j]:+.3f}")
+        if keep_plot(f"shap_waterfall_{tag}"):
+            plt.figure(figsize=(8.5, 4.8))
+            shap.plots.waterfall(sv_pos[i], max_display=12, show=False)
+            plt.title(f"SHAP local explanation: {tag} (true={y_sub[i]}, pred={preds[i]})")
+            plt.tight_layout()
+            plt.savefig(OUT_DIR / f"shap_waterfall_{tag}.png", dpi=150, bbox_inches="tight")
+            plt.close()
+            print(f"Saved SHAP waterfall -> {OUT_DIR / f'shap_waterfall_{tag}.png'}")
 
 
 # --------------------------------------------------------------------------- #
@@ -692,6 +729,8 @@ def all_models_comparison(
 
 def plot_all_models(table: pd.DataFrame, out_dir: Path) -> None:
     """Dumbbell per model: raw Part A -> Part B default -> tuned, with the ensemble as a reference line."""
+    if not keep_plot("all_models_test_comparison"):
+        return
     ens = table[table["Stage"] == "ensemble"].iloc[0]
     body = table[table["Stage"] != "ensemble"]
     order = (body[body["Stage"] == "tuned"].sort_values("LogLoss", ascending=False)["Model"]).tolist()
@@ -728,7 +767,158 @@ def plot_all_models(table: pd.DataFrame, out_dir: Path) -> None:
     print(f"Saved all-model comparison plot -> {out_path}")
 
 
-def run_eval(quick: bool = False, all_models: bool = False) -> None:
+# --------------------------------------------------------------------------- #
+# Apples-to-apples: every stage on the SAME feature set (full vs URL-only)
+# --------------------------------------------------------------------------- #
+STAGE_ORDER = ["Part A raw", "Default", "Tuned", "Ensemble"]
+
+
+def refit_ensemble_on(cols: list[str], meta: dict, tune_df: pd.DataFrame,
+                      X_train_full: pd.DataFrame, y_train: pd.Series) -> EnsembleModel:
+    """Rebuild the WINNING ensemble recipe of b_ensemble.py (same method, same base models, same tuned
+    hyper-parameters) on a different column set. Train split only; the threshold comes from train OOF scores,
+    exactly as in b_ensemble.py."""
+    method, names = meta["ensemble_method"], list(meta["ensemble_models"])
+    params = {r["Model"]: params_from_text(r["Best_params"]) for _, r in tune_df.iterrows()}
+    X, y = X_train_full[cols], np.asarray(y_train)
+    splits = list(make_cv().split(X, y))
+    print(f"  refitting {method} ensemble of {names} on {len(cols)} features (train OOF + final fit) ...")
+    P = np.column_stack([
+        cross_val_predict(prob_pipeline(n, params.get(n)), X, y_train, cv=make_cv(), method="predict_proba")[:, 1]
+        for n in names
+    ])
+    weights = meta_model = None
+    if method == "hard":
+        oof = (P >= 0.5).mean(axis=1)
+    elif method == "soft":
+        oof = P.mean(axis=1)
+    elif method == "weighted":
+        weights = fit_blend_weights(P, y)
+        oof = np.zeros(len(y))
+        for tr, te in splits:
+            oof[te] = P[te] @ fit_blend_weights(P[tr], y[tr])
+    elif method == "stacking":
+        meta_model = make_meta_learner().fit(_to_logit(P), y)
+        oof = cross_val_predict(make_meta_learner(), _to_logit(P), y, cv=make_cv(), method="predict_proba")[:, 1]
+    else:
+        raise ValueError(f"Unknown ensemble method: {method}")
+    thr = 0.5 if method == "hard" else float(tune_threshold(y_train, oof))
+    bases = [prob_pipeline(n, params.get(n)).fit(X, y_train) for n in names]
+
+    if weights is not None:
+        print("  URL-only blend weights:", {n: round(float(w), 4) for n, w in zip(names, weights)})
+    if meta_model is not None:
+        print("  URL-only stacking coefs:", {n: round(float(c), 4) for n, c in zip(names, meta_model.coef_[0])})
+
+    return EnsembleModel(method, names, bases, list(cols), thr, weights, meta_model)
+
+
+def plot_feature_set_comparison(table: pd.DataFrame, out_dir: Path) -> None:
+    sets = list(dict.fromkeys(table["Feature_set"]))
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
+    for ax, metric, title in ((axes[0], "PR_AUC", "PR-AUC (higher is better)"),
+                              (axes[1], "LogLoss", "Log-loss (lower is better)")):
+        width = 0.8 / len(sets)
+        for i, sname in enumerate(sets):
+            sub = table[table["Feature_set"] == sname].set_index("Stage").reindex(STAGE_ORDER)
+            ax.bar(np.arange(len(STAGE_ORDER)) + i * width, sub[metric], width, label=sname)
+        ax.set_xticks(np.arange(len(STAGE_ORDER)) + width * (len(sets) - 1) / 2, STAGE_ORDER, fontsize=8)
+        ax.set_title(title, fontsize=10)
+        ax.grid(axis="y", alpha=0.25)
+        lo, hi = float(table[metric].min()), float(table[metric].max())
+        ax.set_ylim(max(0.0, lo - 0.35 * (hi - lo + 1e-9)), hi + 0.15 * (hi - lo + 1e-9))
+    axes[0].legend(fontsize=8)
+    fig.suptitle("Same split, same metrics: Part A raw -> default -> tuned -> ensemble, per feature set", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out_dir / "feature_set_comparison.png", dpi=150)
+    plt.close(fig)
+
+
+def feature_set_comparison(
+    quick: bool, meta: dict, baseline, tuned, ensemble: EnsembleModel, url_model, url_meta: dict,
+    X_train_full: pd.DataFrame, y_train: pd.Series, X_test_full: pd.DataFrame, y_test: pd.Series,
+) -> tuple[pd.DataFrame | None, pd.DataFrame | None, EnsembleModel | None]:
+    """Part A raw vs default vs tuned vs winning ensemble, on the FULL final feature set and on the URL-only subset.
+
+    Within a feature set only the model changes (same columns, same train rows, same locked test rows, same
+    paired-bootstrap resamples). Across feature sets only the columns change. Differences use threshold-free
+    metrics because raw/default are read at 0.5 and tuned/ensemble at their own train-OOF thresholds.
+    Reused as-is for the full set: the bundle's baseline / tuned / ensemble. Refitted for both sets: Part A raw.
+    Refitted for URL-only: default, ensemble (the tuned URL-only model comes from robustness()).
+    """
+    print(f"\n{'=' * 70}\nAPPLES-TO-APPLES: FULL vs URL-ONLY FEATURE SET\n{'=' * 70}")
+    res_path = stage_dir("tuning_dir", quick) / "tuning_results.csv"
+    if not res_path.exists():
+        print(f"[warn] {res_path} not found -- skipping the feature-set comparison.")
+        return None, None, None
+    tune_df = pd.read_csv(res_path)
+    best = meta["best_single_model"]
+    full_cols, url_cols = list(meta["feature_names"]), list(url_meta["feature_names"])
+    full_name, url_name = f"Full {len(full_cols)}", f"URL-only {len(url_cols)}"
+    y_arr = np.asarray(y_test)
+
+    print(f"Fitting Part A raw ({best}) and Part B default on the URL-only columns ...")
+    url_default = prob_pipeline(best, None).fit(X_train_full[url_cols], y_train)
+    url_ens = refit_ensemble_on(url_cols, meta, tune_df, X_train_full, y_train)
+
+    specs = {  # (feature set, stage) -> (model or None for raw, threshold, columns)
+        (full_name, "Part A raw"): (None, 0.5, full_cols),
+        (full_name, "Default"): (baseline, 0.5, full_cols),
+        (full_name, "Tuned"): (tuned, meta["best_single_threshold"], full_cols),
+        (full_name, "Ensemble"): (ensemble, meta["ensemble_threshold"], full_cols),
+        (url_name, "Part A raw"): (None, 0.5, url_cols),
+        (url_name, "Default"): (url_default, 0.5, url_cols),
+        (url_name, "Tuned"): (url_model, url_meta["threshold"], url_cols),
+        (url_name, "Ensemble"): (url_ens, url_ens.threshold, url_cols),
+    }
+    probas, thresholds, rows = {}, {}, []
+    for (sname, stage), (model, thr, cols) in specs.items():
+        if model is None:
+            model = fit_part_a_raw(best, X_train_full[cols], y_train)
+            if model is None:
+                continue
+        label = f"{stage} [{sname}]"
+        p = model.predict_proba(X_test_full[cols])[:, 1]
+        probas[label], thresholds[label] = p, float(thr)
+        m = _eval_metrics(y_arr, p, float(thr))
+        rows.append({"Feature_set": sname, "Stage": stage, "Features": len(cols), "Threshold": round(float(thr), 4),
+                     "Brier": round(float(brier_score_loss(y_arr, p)), 5), **{k: round(float(v), 4) for k, v in m.items()}})
+    table = pd.DataFrame(rows)
+
+    pairs = []
+    for sname in (full_name, url_name):
+        for ch, ref in (("Default", "Part A raw"), ("Tuned", "Default"), ("Ensemble", "Tuned"),
+                        ("Ensemble", "Default"), ("Ensemble", "Part A raw")):
+            a, b = f"{ch} [{sname}]", f"{ref} [{sname}]"
+            if a in probas and b in probas:
+                pairs.append((a, b))
+    for stage in ("Ensemble", "Tuned"):        # cost of dropping the page-content features
+        a, b = f"{stage} [{url_name}]", f"{stage} [{full_name}]"
+        if a in probas and b in probas:
+            pairs.append((a, b))
+    paired = paired_bootstrap(y_arr, probas, thresholds, pairs, metrics=THRESHOLD_FREE)
+
+    print("\nLOCKED TEST SET, SAME ROWS FOR EVERY MODEL:")
+    print(table.to_string(index=False))
+    print("\nPAIRED BOOTSTRAP (challenger - reference; LogLoss: negative = challenger better):")
+    print(paired.to_string(index=False))
+
+    print("\nIS THE ENSEMBLE BETTER THAN THE TUNED SINGLE MODEL? (threshold-free metrics, 95% paired CI)")
+    for sname in (full_name, url_name):
+        sub = paired[paired["Comparison"] == f"Ensemble [{sname}] vs Tuned [{sname}]"]
+        for _, r in sub.iterrows():
+            better_dir = r["Delta_mean"] > 0 if HIGHER_IS_BETTER[r["Metric"]] else r["Delta_mean"] < 0
+            verdict = ("not distinguishable from the tuned single model" if not r["CI_excludes_0"]
+                       else ("significantly BETTER" if better_dir else "significantly WORSE"))
+            print(f"  {sname:<14} {r['Metric']:<16} delta={r['Delta_mean']:+.5f} "
+                  f"[{r['CI_low']:+.5f}, {r['CI_high']:+.5f}] -> {verdict}")
+    if keep_plot("feature_set_comparison"):
+        plot_feature_set_comparison(table, OUT_DIR)
+        print(f"Saved feature-set comparison plot -> {OUT_DIR / 'feature_set_comparison.png'}")
+    return table, paired, url_ens
+
+
+def run_eval(quick: bool = False, all_models: bool = False, feature_sets: bool = True) -> None:
     set_paths(quick)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     bundle, meta, baseline, tuned, ensemble = load_artifacts()
@@ -783,6 +973,16 @@ def run_eval(quick: bool = False, all_models: bool = False) -> None:
     print(members_df.to_string(index=False))
     extra_sheets = {"Ensemble_vs_Members": members_df}
 
+    url_ens = None
+    if feature_sets:
+        fs_table, fs_paired, url_ens = feature_set_comparison(
+            quick, meta, baseline, tuned, ensemble, url_model, url_meta,
+            X_train_full, y_train, X_test_full, y_test,
+        )
+        if fs_table is not None:
+            extra_sheets["FeatureSet_Comparison"] = fs_table
+            extra_sheets["FeatureSet_Paired"] = fs_paired
+
     if all_models:
         all_df, all_deltas = all_models_comparison(
             quick, feat_cols, X_train_full, y_train, X_test_full, y_test,
@@ -802,6 +1002,10 @@ def run_eval(quick: bool = False, all_models: bool = False) -> None:
     bundle["url_only_model"] = url_model
     bundle["url_only_meta"] = url_meta
     bundle["test_sample"] = sample_df
+    if url_ens is not None:   # app.py scores typed URLs with this URL-only ensemble (it is a required key of the bundle)
+        bundle["url_only_ensemble"] = url_ens
+        meta["url_only_ensemble_meta"] = {"method": url_ens.method, "models": url_ens.base_names,
+                                          "threshold": float(url_ens.threshold), "feature_names": url_meta["feature_names"]}
 
     joblib.dump(bundle, ARTIFACT_DIR / "models.joblib")
     (ARTIFACT_DIR / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -812,7 +1016,8 @@ def run_eval(quick: bool = False, all_models: bool = False) -> None:
     grouped_permutation_importance(ensemble, X_test, y_test)
     shap_analysis(ensemble, tuned, X_test, y_test)
 
-    print(f"\nAll final evaluation outputs saved to {OUT_DIR.resolve()}")
+    print(f"\nSaved to {OUT_DIR.resolve()}: final_results.xlsx (sheets {list(KEEP_SHEETS)}) and plots {list(KEEP_PLOTS)}; "
+          "every other table and diagnostic is in the run log (logs/).")
 
 
 # --------------------------------------------------------------------------- #
@@ -823,6 +1028,8 @@ def parse_args(argv=None):
     p.add_argument("--quick", action="store_true", help="read/write the *_quick folders")
     p.add_argument("--all-models", action="store_true",
                    help="also compare raw / default / tuned for every tuned model on the test set (24 extra fits)")
+    p.add_argument("--no-feature-sets", action="store_true",
+                   help="skip the full-vs-URL-only apples-to-apples comparison (it refits the ensemble on URL-only columns)")
     return p.parse_args(argv)
 
 
@@ -834,7 +1041,7 @@ def main(argv: list[str] | None = None) -> None:
     with run_log(OUT_DIR / "logs", "evaluation_run"):
         print(f"Artifacts: {ARTIFACT_DIR} | outputs: {OUT_DIR} | part A raw row: {INCLUDE_PART_A_RAW} | all models: {args.all_models} | quick: {args.quick}")
         try:
-            run_eval(quick=args.quick, all_models=args.all_models)
+            run_eval(quick=args.quick, all_models=args.all_models, feature_sets=not args.no_feature_sets)
         except SystemExit as exc:    # e.g. missing models.joblib: keep the reason in the log
             print(f"\n[error] {exc}")
             raise

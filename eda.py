@@ -232,7 +232,7 @@ def binary_and_range_audit(df: pd.DataFrame, label: str, out: Path, top_n: int =
     y = df[label]
 
     neg_cols = [c for c in X.columns if (X[c] < 0).any()]
-    logger.info(f"Columns with negative / sentinel (<0) values: {neg_cols or 'none'}")
+    logger.info(f"Columns with negative (<0) values: {neg_cols or 'none'}")
 
     bin_cols = [c for c in X.columns if set(X[c].dropna().unique()).issubset({0, 1})]
     cont_cols = [c for c in X.columns if c not in bin_cols]
@@ -299,7 +299,7 @@ def single_feature_auc(df: pd.DataFrame, label: str, out: Path,
     present_stat_feats = sorted(DATASET_STAT_FEATURES.intersection(X.columns))
     if present_stat_feats:
         logger.info(f"[!] Note: {present_stat_feats} use dataset-level phishing mean thresholds per "
-                    "Data_Dictionary.xlsx (F7, F8) — verify whether recomputing on X_train is needed.")
+                    "Data_Dictionary.xlsx (F7, F8); load.py drops them from X because of this.")
 
     grp = pd.DataFrame({"auc": auc, "category": [feature_group(c) for c in auc.index]})
     summary = grp.groupby("category")["auc"].agg(n_features="count", mean_auc="mean", max_auc="max")

@@ -83,8 +83,8 @@
     {
       "Family": "Neural network",
       "Model": "MLP",
-      "Tuned_PR_AUC": 0.9939451341900304,
-      "Tuned_F1": 0.9615320224254672
+      "Tuned_PR_AUC": 0.993951358321286,
+      "Tuned_F1": 0.9614022508765104
     },
     {
       "Family": "Distance / geometric",
@@ -102,43 +102,54 @@
   "ensemble_method": "weighted",
   "ensemble_models": [
     "CatBoost",
-    "MLP",
-    "SVM",
-    "Logistic Regression"
+    "MLP"
   ],
   "ensemble_threshold": 0.5,
   "ensemble_weights": [
-    0.7255,
-    0.2745,
-    0.0,
-    0.0
+    0.7241,
+    0.2759
+  ],
+  "ensemble_active_models": [
+    "CatBoost",
+    "MLP"
+  ],
+  "ensemble_active_weights": [
+    0.7241,
+    0.2759
   ],
   "ensemble_oof_metrics": {
     "PR_AUC": 0.9954,
-    "LogLoss": 0.0814,
-    "F1": 0.966,
-    "FPR": 0.0268,
-    "MCC": 0.9365
+    "LogLoss": 0.0815,
+    "F1": 0.9666,
+    "FPR": 0.0262,
+    "MCC": 0.9376,
+    "threshold": 0.5
   },
   "ensemble_val_metrics": {
-    "F1": 0.9727,
-    "FPR": 0.02,
-    "MCC": 0.9491,
+    "F1": 0.9731,
+    "FPR": 0.0206,
+    "MCC": 0.9497,
     "ROC_AUC": 0.9959,
     "PR_AUC": 0.9954,
     "LogLoss": 0.0751
   },
   "ensemble_vs_best_single_paired": {
     "vs_single": "CatBoost",
-    "delta_PR_AUC_mean": 0.00034,
+    "delta_PR_AUC_mean": 0.00033,
     "delta_PR_AUC_fold_sd": 0.00028,
     "delta_LogLoss_mean": -0.00221,
-    "delta_LogLoss_fold_sd": 0.0023,
+    "delta_LogLoss_fold_sd": 0.00224,
     "folds_ensemble_better_PR_AUC": 5,
     "folds_ensemble_better_LogLoss": 4,
     "n_folds": 5
   },
   "pool_mode": "family",
+  "selection_rule": "smallest ensemble within 1 SE of best OOF PR-AUC, then lowest LogLoss",
+  "raw_top_ensemble": {
+    "method": "weighted",
+    "models": "CatBoost + MLP + SVM + Logistic Regression",
+    "PR_AUC": 0.9954
+  },
   "url_only_meta": {
     "model_name": "CatBoost",
     "feature_names": [
@@ -215,11 +226,60 @@
     {
       "Model": "Ensemble (weighted)",
       "PR_AUC": 0.9961,
-      "LogLoss": 0.0754,
+      "LogLoss": 0.0755,
       "F1": 0.971,
       "FPR": 0.025,
       "MCC": 0.9457,
-      "Brier": 0.02039
+      "Brier": 0.0204
     }
-  ]
+  ],
+  "url_only_ensemble_meta": {
+    "method": "weighted",
+    "models": [
+      "CatBoost",
+      "MLP"
+    ],
+    "threshold": 0.5,
+    "feature_names": [
+      "domain_length",
+      "url_entropy",
+      "count_www",
+      "presence_of_free_hosting",
+      "shortest_word_length",
+      "url_length",
+      "hostname_digit_ratio",
+      "no_of_slashes_inpath",
+      "url_has_high_risk_extension",
+      "numeric_proportion",
+      "no_of_hyphen",
+      "average_length_of_words",
+      "no_of_dots",
+      "total_words_url",
+      "special_characters_count",
+      "count_com",
+      "gibberish",
+      "presence_of_url_shortner",
+      "uses_https",
+      "no_of_equal",
+      "no_of_questionmark",
+      "brand_substring_domain",
+      "dots_path",
+      "brand_typo_dom",
+      "no_of_colon",
+      "brand_in_path_query",
+      "fake_tld",
+      "has_embedded_url",
+      "has_punycode",
+      "no_of_at",
+      "no_of_comma",
+      "no_of_ampersand",
+      "no_of_underscore",
+      "no_of_semicolon",
+      "has_asterisk",
+      "has_redirections",
+      "url_contains_ip",
+      "no_of_percent",
+      "no_of_dollar"
+    ]
+  }
 }

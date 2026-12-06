@@ -39,7 +39,6 @@ from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     ConfusionMatrixDisplay,
-    accuracy_score,
     average_precision_score,
     confusion_matrix,
     f1_score,
@@ -111,7 +110,7 @@ ALL_MODEL_NAMES = [
     "MLP", "TabNet",                               # Neural network
 ]
 METRIC_COLS = [
-    "Accuracy", "Precision", "Recall", "F1", "FPR",
+    "Precision", "Recall", "F1", "FPR",
     "ROC_AUC", "MCC", "PR_AUC", "LogLoss",
 ]
 TUNE_METRIC = "LogLoss"  
@@ -142,6 +141,7 @@ except ImportError:
     HAS_TABNET = False
 
 
+
 # --------------------------------------------------------------------------- #
 # Model registry -- pure library defaults (seeds + execution flags only)
 # --------------------------------------------------------------------------- #
@@ -150,7 +150,7 @@ def build_models(preprocess: str = "none", inner_jobs: int = 1, verbose: bool = 
 
     preprocess="none"     -> RAW features, nothing between the data and the estimator.
     preprocess="standard" -> StandardScaler wrapped in a Pipeline for the scale-sensitive models
-                             (LR, LDA, k-NN, SVM, MLP; refitted inside every training fold).
+                             (LR, k-NN, SVM, MLP; refitted inside every training fold).
     CatBoost/LightGBM are scale-invariant and never scaled. TabNet is built inside fit_predict.
     verbose prints the 'not installed' notices (off in workers). inner_jobs is the n_jobs of the estimators themselves; workers pass 1 (joblib parallelises
     across jobs instead, so cores are not oversubscribed).
@@ -276,7 +276,6 @@ def compute_metrics(y_true, y_pred, y_score, is_proba: bool = False) -> dict:
     pr_auc = average_precision_score(y_true, y_score) if y_score is not None else float("nan")
 
     return {
-        "Accuracy": accuracy_score(y_true, y_pred),
         "Precision": precision_score(y_true, y_pred, pos_label=1, zero_division=0),
         "Recall": recall_score(y_true, y_pred, pos_label=1, zero_division=0),
         "F1": f1_score(y_true, y_pred, pos_label=1, zero_division=0),
@@ -452,7 +451,7 @@ def summarise_cv(fold_results: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, p
 def plot_generalization_gap(numeric: pd.DataFrame, out_dir: Path, n_features: int = 70) -> None:
     """Plot Validation BCE vs. Training BCE with (0, 0) as the Ideal Target.
 
-    - Closer to (0, 0)      = stronger overall calibration & accuracy
+    - Closer to (0, 0)      = stronger overall calibration
     - Below the y = x line  = overfitting (validation loss > training loss)
     - Upper-right near y=x  = underfitting / high bias (both losses high)
     """
@@ -524,7 +523,7 @@ def plot_generalization_gap(numeric: pd.DataFrame, out_dir: Path, n_features: in
         )
 
     if omitted:
-        note = "Excluded (no probabilities):\n" + ", ".join(f"{m} (default probability=False)" for m in omitted)
+        note = "Excluded (no probabilities):\n" + ", ".join(f"{m} (no predict_proba)" for m in omitted)
         ax.text(
             0.02, 0.98, note, transform=ax.transAxes, ha="left", va="top",
             fontsize=7.5, color="#444444",
@@ -643,10 +642,10 @@ def _run_baseline(single_seed, preprocess, n_jobs, folds, model_names, out_dir, 
         print("No models produced results.")
         return
 
-    # Report table + numeric table (used by b_compare_plots.py); per-fold scores and the rest live in the run log.
+    # Report table + numeric table (numeric one is read by b_bias_variance.py); per-fold scores and the rest live in the run log.
     numeric, pretty = summarise_cv(fold_results)
     pretty.to_csv(out_dir / "baseline_results.csv", index=False)
-    # numeric means/stds (incl. Train_LogLoss) - read by b_compare_plots.py
+    # numeric means/stds (incl. Train_LogLoss) - read by b_bias_variance.py
     numeric.to_csv(out_dir / "baseline_results_numeric.csv", index=False)
 
     print(f"\n{'=' * 70}\nBASELINE CV RESULTS (saved to {out_dir.resolve()})\n{'=' * 70}")
@@ -874,4 +873,5 @@ def parse_args(argv=None):
 
 
 if __name__ == "__main__":
-    run_baseline(parse_args().quick)
+    args = parse_args()
+    run_baseline(quick=args.quick)

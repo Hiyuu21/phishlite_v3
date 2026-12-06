@@ -17,8 +17,18 @@ CONFIG_PATH = Path(__file__).resolve().parent / "config.yaml"
 
 
 def load_config(path: str | Path = CONFIG_PATH) -> dict:
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+    cfg_path = Path(path)
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"Configuration file not found: {cfg_path.resolve()}") from exc
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Invalid YAML syntax in '{cfg_path.resolve()}': {exc}") from exc
+
+    if not isinstance(cfg, dict):
+        raise ValueError(f"Configuration file '{cfg_path.resolve()}' must contain a top-level mapping.")
+    return cfg
 
 
 CFG = load_config()
@@ -52,15 +62,17 @@ _LABEL_MAP = {
 def _read_file(path: Path) -> pd.DataFrame:
     """Read a supported tabular file."""
     suffix = path.suffix.lower()
-
-    if suffix in {".csv", ".txt"}:
-        return pd.read_csv(path)
-    if suffix == ".parquet":
-        return pd.read_parquet(path)
-    if suffix in {".json", ".jsonl"}:
-        return pd.read_json(path, lines=(suffix == ".jsonl"))
-    if suffix in {".xlsx", ".xls"}:
-        return pd.read_excel(path)
+    try:
+        if suffix in {".csv", ".txt"}:
+            return pd.read_csv(path)
+        if suffix == ".parquet":
+            return pd.read_parquet(path)
+        if suffix in {".json", ".jsonl"}:
+            return pd.read_json(path, lines=(suffix == ".jsonl"))
+        if suffix in {".xlsx", ".xls"}:
+            return pd.read_excel(path)
+    except Exception as exc:
+        raise RuntimeError(f"Failed to read dataset '{path.resolve()}' ({suffix}): {exc}") from exc
 
     raise ValueError(f"Unsupported file type: {suffix}")
 
@@ -68,7 +80,10 @@ def _read_file(path: Path) -> pd.DataFrame:
 def normalize_labels(series: pd.Series) -> pd.Series:
     """Map string labels to 0/1; pass numeric labels through unchanged."""
     if pd.api.types.is_numeric_dtype(series):
-        numeric = pd.to_numeric(series, errors="raise")
+        try:
+            numeric = pd.to_numeric(series, errors="raise")
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Failed to parse numeric target labels: {exc}") from exc
         values = set(numeric.dropna().unique().tolist())
         if not values.issubset({0, 1}):
             raise ValueError(
@@ -233,8 +248,12 @@ def selected_models(all_names: list[str]) -> list[str]:
 
 
 if __name__ == "__main__":
-    df = load_dataset()
-    print("Dedup report:", df.attrs.get("dedup_report", "n/a"))
-    X, y = split_xy(df)
-    print(f"Dropped from X (config data.drop_cols): {DROP_COLS}")
-    print(f"Loaded {len(df):,} rows | X shape: {X.shape} | Positive rate: {y.mean():.3f}")
+    try:
+        df = load_dataset()
+        print("Dedup report:", df.attrs.get("dedup_report", "n/a"))
+        X, y = split_xy(df)
+        print(f"Dropped from X (config data.drop_cols): {DROP_COLS}")
+        print(f"Loaded {len(df):,} rows | X shape: {X.shape} | Positive rate: {y.mean():.3f}")
+    except Exception as exc:
+        print(f"[error] Failed to load dataset ({type(exc).__name__}: {exc})")
+        raise SystemExit(1) from exc

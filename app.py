@@ -1,41 +1,270 @@
 """
-app.py - PhishLite 4-screen warm-minimalist Streamlit UI (70-feature URL + HTML Content dataset).
+app.py - PhishLite 4-screen warm-minimalist Streamlit UI (URL-only "Quick Mode", ensemble model).
 
-Run directly or via Option [a] in `python main.py`:
-    streamlit run app.py
+Run:   streamlit run app.py          (or `python main.py app`)
 
-Quick Mode scores a typed URL with the deployable URL-only model (features from url_features.py, no page fetch).
-Full Mode scores a held-out test record with the ensemble, using URL-based + Brand-jacking + Content-based features.
-Run `python check_extractor.py` once: the app then replaces any URL feature the extractor cannot reproduce
-(vs the dataset's own columns) with its training median instead of a possibly wrong value.
+The app scores a typed URL with the URL-only ENSEMBLE that b_evaluation.py stores in
+<artifacts_dir>/models.joblib (key "url_only_ensemble"): the winning recipe of b_ensemble.py (same method,
+base models and tuned hyper-parameters) refitted on the URL-side features only. Features come from
+extract_url_features() below: no page fetch, DNS or WHOIS. F7/F8 (url_more_than_mean, domain_more_than_mean)
+are dropped upstream (label-derived thresholds) and are not extracted here.
+Test metrics shown on the Model Info page come from the FeatureSet_Comparison sheet of final_results.xlsx.
+
+Brand, URL-shortener, free-hosting and gibberish features normally depend on external resources
+(sample_brands_new.csv, shortUrls.txt, free_hosting_services.txt, gib_model.pkl) that are not part of
+the pipeline, so this file uses built-in approximations (APPROX_FEATURES).
+On launch the app checks the extractor by itself: it re-extracts the features from the dataset's own `url`
+column, compares them with the dataset values and caches the result in <final_dir>/extractor_check.csv
+(recomputed automatically when the extractor code or the dataset file changes). Any feature that does not
+reproduce is replaced by a neutral fallback value instead of a wrong one. If the dataset is not available,
+the extracted values are used as they are and the scanner says so.
 """
 from __future__ import annotations
 
 import html
+import math
+import hashlib
+import re
+from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-# Keep these imports so joblib can unpickle custom wrappers from b_ensemble / b_tuning
+# Needed so joblib can unpickle the ensemble and its neural base models stored in the bundle.
 from b_ensemble import EnsembleModel  # noqa: F401
 from b_tuning import MLPSklearn, TabNetSklearn  # noqa: F401
-from load import CFG, DEFAULT_LABEL
-from url_features import APPROX_FEATURES, extract_url_features  # noqa: F401
+from load import CFG, stage_dir
 
-BUNDLE_PATH = Path(CFG["paths"]["artifacts_dir"]) / "models.joblib"
-FINAL_DIR = Path(CFG["paths"]["final_dir"])
+RELIABLE_MIN = 0.95          # minimum exact-match rate against the dataset for a feature to be trusted
+
+
+def _pick_dirs():
+    """Full-run artifacts if present, otherwise the --quick run (same *_quick convention as stage_dir)."""
+    for quick in (False, True):
+        art, fin = stage_dir("artifacts_dir", quick), stage_dir("final_dir", quick)
+        if (art / "models.joblib").exists():
+            return art, fin, quick
+    return stage_dir("artifacts_dir", False), stage_dir("final_dir", False), False
+
+
+ARTIFACT_DIR, FINAL_DIR, USING_QUICK_ARTIFACTS = _pick_dirs()
+BUNDLE_PATH = ARTIFACT_DIR / "models.joblib"
 EXTRACTOR_CHECK = FINAL_DIR / "extractor_check.csv"
-RELIABLE_MIN = 0.95          # keep in sync with check_extractor.py
 
 PAGES = ["URL Scanner", "Scan Result", "AI Explanation", "Model Info"]
-QUICK_MODE = "Quick Mode (Live URL)"
+
+
+# --------------------------------------------------------------------------- #
+# URL feature extractor (formerly url_features.py) - definitions follow Data_Dictionary.xlsx
+# --------------------------------------------------------------------------- #
+_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
+_IPV4 = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
+_HEXIP = re.compile(r"^(?:0x[0-9a-f]+\.?){1,4}$", re.I)
+_DECIP = re.compile(r"^\d{8,10}$")
+_HIGH_RISK_EXT = re.compile(
+    r"\.(?:exe|msi|bat|cmd|vbs|ps1|jar|scr|app|dmg|pkg|sh|run|bin|py|air|apk|elf|zip|rar|7z)(?:$|[/?#])", re.I)
+_SPECIAL_TOKENS = ("@", ",", "$", "%20", "&", "=", "%", "?", "_", "-", ";")   # Data dictionary F14
+_SLD = {"co", "com", "org", "net", "gov", "edu", "ac"}                        # second-level labels of ccTLDs
+_TLD_TOKENS = {"com", "net", "org", "co", "gov", "edu"}
+
+# Built-in approximations of the external list files (see module docstring).
+_BRANDS = (
+    "paypal", "amazon", "apple", "microsoft", "google", "facebook", "instagram", "netflix", "whatsapp",
+    "linkedin", "twitter", "ebay", "dropbox", "adobe", "outlook", "office365", "icloud", "chase",
+    "wellsfargo", "citibank", "bankofamerica", "hsbc", "maybank", "cimb", "fedex", "spotify", "steam",
+    "binance", "coinbase", "metamask", "docusign", "yahoo", "gmail", "telegram", "tiktok", "shopee", "lazada",
+)
+_SHORTENERS = (
+    "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly",
+    "shorturl.at", "tiny.cc", "bl.ink", "rb.gy", "t.ly", "lnkd.in", "soo.gd", "s.id", "v.gd", "adf.ly",
+    "bit.do", "mcaf.ee", "shorte.st", "clck.ru", "qr.ae", "1url.com", "u.to",
+)
+_FREE_HOSTS = (
+    "weebly.com", "weeblysite.com", "wixsite.com", "wordpress.com", "blogspot.com", "github.io",
+    "netlify.app", "herokuapp.com", "firebaseapp.com", "web.app", "pages.dev", "vercel.app", "glitch.me",
+    "000webhostapp.com", "myfreesites.net", "sites.google.com", "godaddysites.com", "square.site",
+    "yolasite.com", "jimdofree.com", "repl.co", "onrender.com", "infinityfreeapp.com", "rf.gd",
+)
+APPROX_FEATURES = {
+    "gibberish", "presence_of_url_shortner", "presence_of_free_hosting",
+    "brand_substring_domain", "brand_typo_dom", "fake_tld", "brand_in_path_query",
+}
+
+
+def normalize_url(raw: str) -> str:
+    """Trim; a URL typed without a scheme is scored as https:// (the app tells the user)."""
+    u = str(raw).strip()
+    return u if _SCHEME.match(u) else "https://" + u
+
+
+def has_scheme(raw: str) -> bool:
+    return bool(_SCHEME.match(str(raw).strip()))
+
+
+def _entropy(s: str) -> float:
+    if not s:
+        return 0.0
+    n = len(s)
+    return -sum(c / n * math.log2(c / n) for c in Counter(s).values())
+
+
+def _registered_label(host: str) -> tuple[str, str]:
+    """(registered-domain label, subdomain part) with a small ccTLD-aware heuristic (no tldextract needed)."""
+    labels = host.split(".")
+    if len(labels) < 2:
+        return host, ""
+    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SLD:
+        return labels[-3], ".".join(labels[:-3])
+    return labels[-2], ".".join(labels[:-2])
+
+
+def _in_list(host: str, entries: tuple[str, ...]) -> int:
+    return int(any(host == e or host.endswith("." + e) for e in entries))
+
+
+def _looks_gibberish(host: str) -> int:
+    """Stand-in for gib_model.pkl: a long hostname token with an implausible vowel pattern."""
+    for tok in re.split(r"[.\-]", host):
+        t = re.sub(r"[^a-z]", "", tok)
+        if len(t) <= 10:
+            continue
+        vowel_share = sum(c in "aeiou" for c in t) / len(t)
+        if vowel_share < 0.2 or vowel_share > 0.7 or re.search(r"[^aeiou]{5,}", t):
+            return 1
+    return 0
+
+
+def extract_url_features(raw: str) -> dict | None:
+    """URL string -> the URL-side features of the final feature set; None if the URL cannot be parsed."""
+    if not str(raw).strip():
+        return None
+    url = normalize_url(raw)
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return None
+    if not host:
+        return None
+    path, query = parts.path or "", parts.query or ""
+    low = url.lower()
+    rest = url.split("://", 1)[1]
+    reg, sub = _registered_label(host)
+    words = re.findall(r"\w+", url)
+    wlen = [len(w) for w in words] or [0]
+    n_digits = sum(ch.isdigit() for ch in url)
+    host_digits = sum(ch.isdigit() for ch in host)
+    brands_in_host = [b for b in _BRANDS if b in host]
+    path_query = (path + "?" + query).lower()
+    is_ip = bool(_IPV4.match(host) or _HEXIP.match(host) or _DECIP.match(host) or ":" in host)
+
+    return {
+        # Brand-jacking (approximate: built-in brand list)
+        "brand_substring_domain": int(any(b in reg and reg != b for b in _BRANDS)),
+        "brand_typo_dom": int(len(reg) >= 4 and any(
+            b not in reg and SequenceMatcher(None, reg, b).ratio() >= 0.85 for b in _BRANDS)),
+        "fake_tld": int(bool(brands_in_host) and any(t in _TLD_TOKENS for t in sub.split("."))),
+        "brand_in_path_query": int(any(b in path_query and b != reg for b in _BRANDS)),
+        # URL-based
+        "dots_path": path.count("."),
+        "gibberish": _looks_gibberish(host),
+        "domain_length": len(host),
+        "url_length": len(url),
+        "url_contains_ip": int(is_ip),
+        "presence_of_url_shortner": _in_list(host, _SHORTENERS),
+        "special_characters_count": sum(url.count(t) for t in _SPECIAL_TOKENS),
+        "no_of_at": url.count("@"),
+        "no_of_comma": url.count(","),
+        "no_of_dollar": url.count("$"),
+        "no_of_semicolon": url.count(";"),
+        "no_of_ampersand": url.count("&"),
+        "no_of_dots": url.count("."),
+        "no_of_equal": url.count("="),
+        "no_of_percent": url.count("%"),
+        "no_of_underscore": url.count("_"),
+        "no_of_hyphen": url.count("-"),
+        "no_of_questionmark": url.count("?"),
+        "no_of_colon": url.count(":"),
+        "no_of_slashes_inpath": path.count("/"),
+        "has_asterisk": int("*" in url),
+        "has_embedded_url": int(len(re.findall(r"https?://", low)) > 1),
+        "uses_https": int(parts.scheme.lower() == "https"),
+        "numeric_proportion": n_digits / len(url),
+        "url_entropy": _entropy(url),
+        "hostname_digit_ratio": host_digits / len(host),
+        "has_redirections": int("//" in rest),
+        "has_punycode": int("xn--" in host),
+        "count_www": low.count("www"),
+        "count_com": low.count("com"),
+        "url_has_high_risk_extension": int(bool(_HIGH_RISK_EXT.search(path))),
+        "total_words_url": len(words),
+        "average_length_of_words": float(np.mean(wlen)),
+        "shortest_word_length": min(wlen),
+        "presence_of_free_hosting": _in_list(host, _FREE_HOSTS),
+    }
+
+
+EXTRACTOR_COLS = list(extract_url_features("https://example.com/").keys())
+
+
+def extractor_version() -> str:
+    """Fingerprint of the extractor code and of the dataset file; a stored check with another fingerprint is stale."""
+    text = Path(__file__).read_text(encoding="utf-8")
+    code = text[text.index("# URL feature extractor"):text.index("def validate_extractor")]
+    digest = hashlib.md5(code.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:12]
+    data = Path(CFG["paths"]["dataset"])
+    return f"{digest}-{data.stat().st_size if data.exists() else 0}"
+
+
+def validate_extractor(version: str, sample: int = 20000) -> pd.DataFrame:
+    """Compare extract_url_features() with the dataset's own columns and save <final_dir>/extractor_check.csv."""
+    from load import load_dataset
+    df = load_dataset()
+    if len(df) > sample:
+        df = df.sample(sample, random_state=0)
+    rows = [extract_url_features(u) for u in df["url"]]
+    ok = np.array([r is not None for r in rows])
+    ext = pd.DataFrame([r for r in rows if r is not None], index=df.index[ok])
+    out = []
+    for f in ext.columns:
+        if f not in df.columns:
+            out.append({"feature": f, "in_dataset": False, "exact_match": np.nan, "pos_recall": np.nan, "reliable": False})
+            continue
+        a, b = df.loc[ext.index, f].astype(float), ext[f].astype(float)
+        exact = float(np.isclose(a, b, rtol=1e-2, atol=1e-2).mean())
+        binary = set(a.unique()) <= {0.0, 1.0}
+        pos = a == 1
+        recall = float((b[pos] == 1).mean()) if binary and pos.any() else np.nan
+        reliable = exact >= RELIABLE_MIN and (np.isnan(recall) or recall >= 0.5)
+        out.append({"feature": f, "in_dataset": True, "exact_match": round(exact, 4),
+                    "pos_recall": None if np.isnan(recall) else round(recall, 4), "reliable": bool(reliable)})
+    res = pd.DataFrame(out).assign(extractor_version=version)
+    EXTRACTOR_CHECK.parent.mkdir(parents=True, exist_ok=True)
+    res.to_csv(EXTRACTOR_CHECK, index=False)
+    return res
+
+
+@st.cache_resource(show_spinner="Validating the URL feature extractor against the dataset (one-off, cached)...")
+def ensure_extractor_check() -> tuple[frozenset, str]:
+    """(features that do not reproduce the dataset definition, status text). Runs the check only when needed."""
+    try:
+        version = extractor_version()
+        chk = pd.read_csv(EXTRACTOR_CHECK) if EXTRACTOR_CHECK.exists() else None
+        if chk is None or "extractor_version" not in chk.columns or not (chk["extractor_version"] == version).all():
+            chk = validate_extractor(version)
+    except Exception as exc:           # e.g. dataset file not available on this machine
+        return frozenset(), f"could not be validated ({type(exc).__name__})"
+    bad = chk[chk["in_dataset"] & ~chk["reliable"].astype(bool)]["feature"]
+    return frozenset(bad), "validated"
+
 
 FEATURE_LABELS = {
     # Brand-jacking
-    "brand_subdomain": "Brand Name in Subdomain",
     "brand_substring_domain": "Brand Name Inside Domain",
     "brand_typo_dom": "Misspelled Brand Domain",
     "fake_tld": "Fake TLD in Subdomain",
@@ -49,32 +278,17 @@ FEATURE_LABELS = {
     "presence_of_url_shortner": "URL Shortener",
     "special_characters_count": "Special Characters",
     "no_of_at": "@ Symbols", "no_of_comma": "Commas", "no_of_dollar": "Dollar Signs",
-    "no_of_semicolon": "Semicolons", "no_of_space": "Spaces", "no_of_ampersand": "Ampersands",
+    "no_of_semicolon": "Semicolons", "no_of_ampersand": "Ampersands",
     "no_of_dots": "Dots in URL", "no_of_equal": "Equals Signs", "no_of_percent": "Percent Signs",
     "no_of_underscore": "Underscores", "no_of_hyphen": "Hyphens", "no_of_questionmark": "Question Marks",
     "no_of_colon": "Colons", "no_of_slashes_inpath": "Slashes in Path",
-    "has_asterisk": "Asterisk in URL", "has_or": "'or' Operator in URL",
-    "has_embedded_url": "Embedded URL", "uses_https": "Uses HTTPS",
-    "num_query_params": "Query Parameter Count", "numeric_proportion": "Digit Share of URL",
-    "url_entropy": "URL Randomness (Entropy)", "hostname_digit_ratio": "Digit Share of Hostname",
-    "has_redirections": "Redirection in URL", "has_punycode": "Punycode (xn--) Host",
-    "count_www": "'www' Occurrences", "count_com": "'com' Occurrences",
-    "url_has_high_risk_extension": "High-Risk File Extension", "has_explicit_port": "Explicit Port",
-    "total_words_url": "Words in URL", "average_length_of_words": "Average Word Length",
-    "longest_word_length": "Longest Word Length", "shortest_word_length": "Shortest Word Length",
+    "has_asterisk": "Asterisk in URL", "has_embedded_url": "Embedded URL", "uses_https": "Uses HTTPS",
+    "numeric_proportion": "Digit Share of URL", "url_entropy": "URL Randomness (Entropy)",
+    "hostname_digit_ratio": "Digit Share of Hostname", "has_redirections": "Redirection in URL",
+    "has_punycode": "Punycode (xn--) Host", "count_www": "'www' Occurrences", "count_com": "'com' Occurrences",
+    "url_has_high_risk_extension": "High-Risk File Extension", "total_words_url": "Words in URL",
+    "average_length_of_words": "Average Word Length", "shortest_word_length": "Shortest Word Length",
     "presence_of_free_hosting": "Free Hosting Service",
-    # Content-based (Full Mode only)
-    "no_of_forms": "Forms on Page", "no_of_images": "Images on Page", "no_of_hyperlinks": "Hyperlinks",
-    "no_of_external_links": "External Links", "no_of_internal_links": "Internal Links",
-    "no_of_null_links": "Null Links", "no_of_selfreference_links": "Self-Referencing Links",
-    "no_of_empty_links": "Empty Links", "emptytoexternallinksratio": "Empty-to-External Link Ratio",
-    "risky_extensions_in_html": "Risky File Links in HTML", "presence_of_shorten_url_html": "Shortened URLs in HTML",
-    "hidden_elements_html": "Hidden Page Elements", "script_loaded_from_ext_domain": "Scripts From External Domain",
-    "suspicious_inline_js": "Suspicious Inline JavaScript", "is_footer_mismatch": "Footer Brand Mismatch",
-    "is_header_mismatch": "Header Brand Mismatch", "is_copyright_mismatch": "Copyright Brand Mismatch",
-    "is_socials_mismatch": "Social Links Mismatch", "is_favicon_mismatch": "Favicon Mismatch",
-    "has_missing_title": "Missing Page Title", "title_mismatch_with_domain": "Title / Domain Mismatch",
-    "has_inline_event_handlers": "Inline Event Handlers", "form_action_external": "Form Posts to External Site",
 }
 
 
@@ -83,7 +297,7 @@ def pretty_feature(name: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Cached bundle & SHAP explainers
+# Cached bundle & ensemble explanation helpers
 # --------------------------------------------------------------------------- #
 @st.cache_resource
 def load_bundle():
@@ -92,34 +306,16 @@ def load_bundle():
     return joblib.load(BUNDLE_PATH)
 
 
-def _get_tree_pipeline(model_obj):
-    """Extract a tree-based pipeline (LightGBM or CatBoost) for fast TreeExplainer; (None, None) otherwise."""
-    if hasattr(model_obj, "base_names") and hasattr(model_obj, "base_models"):
-        for name, m in zip(model_obj.base_names, model_obj.base_models):
-            if name in {"LightGBM", "CatBoost"} and hasattr(m, "steps"):
-                return name, m
-    if hasattr(model_obj, "steps"):
-        kind = type(model_obj.steps[-1][1]).__name__
-        if kind == "LGBMClassifier":
-            return "LightGBM", model_obj
-        if kind == "CatBoostClassifier":
-            return "CatBoost", model_obj
-    return None, None
-
-
-@st.cache_resource
-def _get_shap_explainer(_estimator):
-    import shap
-    return shap.TreeExplainer(_estimator)
-
-
 def _logit(p: float) -> float:
     p = min(max(float(p), 1e-6), 1 - 1e-6)
     return float(np.log(p / (1 - p)))
 
 
 def occlusion_contributions(model_obj, X_row: pd.DataFrame) -> list[tuple[str, float, float]]:
-    """Model-agnostic local attribution: log-odds change when one feature is replaced by its training median."""
+    """Model-agnostic local attribution: log-odds change when one feature is replaced by its neutral reference value.
+
+    One batched predict_proba call over len(columns) perturbed copies of the row (works for the whole ensemble).
+    """
     base = _logit(model_obj.predict_proba(X_row)[:, 1][0])
     variants = []
     for col in X_row.columns:
@@ -134,34 +330,30 @@ def occlusion_contributions(model_obj, X_row: pd.DataFrame) -> list[tuple[str, f
 
 
 def compute_local_contributions(model_obj, X_row: pd.DataFrame) -> tuple[list[tuple[str, float, float]], str]:
-    """Return top-6 (feature_name, contribution, raw_value) for a single row."""
-    feat_names = list(X_row.columns)
-    raw_vals = X_row.iloc[0].to_dict()
-    tree_name, pipe = _get_tree_pipeline(model_obj)
-
-    if pipe is not None:
-        try:
-            estimator = pipe.steps[-1][1]
-            X_trans = pipe[:-1].transform(X_row) if len(pipe.steps) > 1 else X_row.to_numpy()
-            if hasattr(X_trans, "toarray"):
-                X_trans = X_trans.toarray()
-            sv = _get_shap_explainer(estimator).shap_values(X_trans)
-            if isinstance(sv, list):
-                vals = np.asarray(sv[1][0], dtype=float)
-            else:
-                arr = np.asarray(sv, dtype=float)
-                vals = arr[0, :, 1] if arr.ndim == 3 else arr[0]
-            pairs = [(feat_names[i], float(vals[i]), float(raw_vals[feat_names[i]]))
-                     for i in range(min(len(feat_names), len(vals)))]
-            pairs.sort(key=lambda t: abs(t[1]), reverse=True)
-            return pairs[:6], f"SHAP TreeExplainer on the {tree_name} model (log-odds impact)"
-        except Exception:
-            pass   # shap missing or incompatible -> occlusion fallback below
-
+    """Top-6 (feature_name, contribution, raw_value) for a single row, explained at the ensemble level."""
     try:
-        return occlusion_contributions(model_obj, X_row), "Occlusion: log-odds change when a feature is set to its training median"
+        note = "Occlusion on the ensemble: log-odds change when a feature is set to a neutral reference value"
+        return occlusion_contributions(model_obj, X_row), note
     except Exception:
         return [], "Unavailable"
+
+
+def consensus_rows_html(members: dict[str, float], weights: dict[str, float], cutoff: float) -> str:
+    """Bar rows with each base model's phishing probability (and its blend weight, when the ensemble has one)."""
+    rows = []
+    for name, p in members.items():
+        w = weights.get(name)
+        wtxt = f" &middot; weight {w:.2f}" if w is not None else ""
+        color = "#9E5647" if p >= cutoff else "#7A9480"
+        rows.append(
+            '<div style="display:flex;align-items:center;gap:0.8rem;margin-bottom:0.6rem;">'
+            f'<div style="width:210px;font-size:0.84rem;color:#22201E;">{html.escape(name)}'
+            f'<span style="color:#9B958E;font-size:0.72rem;">{wtxt}</span></div>'
+            '<div style="flex:1;background:#F0EDE7;border-radius:6px;height:10px;">'
+            f'<div style="width:{min(max(p, 0.0), 1.0) * 100:.1f}%;background:{color};height:10px;border-radius:6px;"></div></div>'
+            f'<div style="width:58px;text-align:right;font-size:0.82rem;font-weight:600;">{p * 100:.1f}%</div></div>'
+        )
+    return "".join(rows)
 
 
 # --------------------------------------------------------------------------- #
@@ -437,58 +629,59 @@ def go_to(page_name: str) -> None:
 # Load artifacts
 # --------------------------------------------------------------------------- #
 bundle = load_bundle()
-if bundle is None or "url_only_model" not in bundle:
+_NEEDED = {"meta", "url_only_ensemble", "test_sample"}
+if bundle is None or not _NEEDED <= set(bundle):
     st.error(
-        f"`{BUNDLE_PATH}` is missing or incomplete. Run `python main.py` "
-        "(Options `6` and `7`, or Option `8` for Full Part B) first."
+        f"`{BUNDLE_PATH}` is missing or incomplete. In `python main.py` run [6] Ensemble and then "
+        "[7] Evaluation (without --no-feature-sets): step 7 refits the ensemble on the URL-side features "
+        "and stores it as `url_only_ensemble`, which this app scores with."
     )
     st.stop()
 
 meta: dict = bundle["meta"]
-url_meta: dict = bundle["url_only_meta"]
-url_model = bundle["url_only_model"]
-ensemble = bundle["ensemble"]
+url_ens = bundle["url_only_ensemble"]
 test_sample: pd.DataFrame = bundle["test_sample"]
 
-FULL_MODE = f"Full Mode ({len(meta['feature_names'])}-Feature Sample)"
-# Neutral value for any feature the extractor cannot supply: median of the held-out sample.
-FEATURE_DEFAULTS: dict[str, float] = test_sample[meta["feature_names"]].median().to_dict()
+MODEL_COLS: list[str] = list(url_ens.feature_names)
+# Fallback for any feature that cannot be supplied reliably: median of the held-out sample (100 rows, balanced).
+FEATURE_DEFAULTS: dict[str, float] = test_sample[MODEL_COLS].median().to_dict()
+MISSING_FROM_EXTRACTOR = [c for c in MODEL_COLS if c not in EXTRACTOR_COLS]
+BLEND_WEIGHTS: dict[str, float] = (
+    {n: float(w) for n, w in zip(url_ens.base_names, url_ens.weights)} if url_ens.weights is not None else {}
+)
 
 
-def _load_unreliable_features() -> tuple[set[str], bool]:
-    """Features the extractor does not reproduce (from check_extractor.py); second value = report exists."""
-    if not EXTRACTOR_CHECK.exists():
-        return set(), False
-    chk = pd.read_csv(EXTRACTOR_CHECK)
-    if "reliable" in chk.columns:   # written by check_extractor.py (exact match AND correlation on rare flags)
-        bad = chk[chk["in_dataset"] & ~chk["reliable"].astype(bool)]["feature"]
-    else:                           # older report: exact match only
-        bad = chk[chk["in_dataset"] & (chk["exact_match"] < RELIABLE_MIN)]["feature"]
-    return set(bad), True
+def _load_feature_set_table() -> pd.DataFrame | None:
+    """Locked-test results of every stage on the full and URL-only feature sets (written by b_evaluation.py)."""
+    try:
+        return pd.read_excel(FINAL_DIR / "final_results.xlsx", sheet_name="FeatureSet_Comparison")
+    except Exception:
+        return None
 
 
-UNRELIABLE, EXTRACTOR_VALIDATED = _load_unreliable_features()
+FS_TABLE = _load_feature_set_table()
+
+
+def fs_row(feature_set_prefix: str, stage: str) -> dict | None:
+    if FS_TABLE is None:
+        return None
+    hit = FS_TABLE[FS_TABLE["Feature_set"].astype(str).str.startswith(feature_set_prefix) & (FS_TABLE["Stage"] == stage)]
+    return None if hit.empty else hit.iloc[0].to_dict()
+
+
+UNRELIABLE, EXTRACTOR_STATUS = ensure_extractor_check()
 
 
 def url_row(feats: dict) -> pd.DataFrame:
-    """One-row frame for the URL-only model: extracted value, or the median when the extractor is unreliable."""
-    cols = url_meta["feature_names"]
-    vals = [FEATURE_DEFAULTS.get(c, 0) if (c in UNRELIABLE or c not in feats) else feats[c] for c in cols]
-    return pd.DataFrame([vals], columns=cols)
-
-
-def metric_value(row, name: str) -> str:
-    """Display value for a snapshot metric; '—' if the feature is not in the final feature set."""
-    try:
-        return f"{float(row[name]):g}"
-    except (KeyError, TypeError, ValueError):
-        return "—"
+    """One-row frame for the URL-only model: extracted value, or the fallback when the extractor is unreliable."""
+    vals = [FEATURE_DEFAULTS.get(c, 0) if (c in UNRELIABLE or c not in feats) else feats[c] for c in MODEL_COLS]
+    return pd.DataFrame([vals], columns=MODEL_COLS)
 
 
 # --------------------------------------------------------------------------- #
-# Top Header + 5-Pill Navigation Bar
+# Top Header + 4-Pill Navigation Bar
 # --------------------------------------------------------------------------- #
-ens_label = f"{meta['ensemble_method'].title()} v1.0"
+ens_label = f"URL-Only {url_ens.method.title()} Ensemble v1.0"
 st.markdown(
     f"""
     <div class="topbar">
@@ -518,163 +711,97 @@ for col, p in zip(nav_cols, PAGES):
 
 
 # --------------------------------------------------------------------------- #
-# SCREEN 1: URL Scanner (Patient Intake layout)
+# SCREEN 1: URL Scanner (Quick Mode only: URL string -> URL-only model)
 # --------------------------------------------------------------------------- #
 def render_scanner() -> None:
     st.markdown('<div class="eyebrow">PhishLite Screening</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">URL Scanner</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">Enter a URL or inspect a held-out full-feature sample to generate a calibrated phishing risk estimate.</div>',
+        '<div class="page-sub">Enter a URL to generate a calibrated phishing risk estimate.</div>',
         unsafe_allow_html=True,
     )
+    if USING_QUICK_ARTIFACTS:
+        st.caption("Using the artifacts of the --quick pipeline run (no full-run artifacts found).")
+    if MISSING_FROM_EXTRACTOR:
+        st.warning(f"The extractor does not provide {len(MISSING_FROM_EXTRACTOR)} model feature(s) "
+                   f"({', '.join(MISSING_FROM_EXTRACTOR)}); fallback values are used for them.")
 
-    mode = st.segmented_control(
-        "Scan Mode",
-        options=[QUICK_MODE, FULL_MODE],
-        default=QUICK_MODE,
-        label_visibility="collapsed",
-    )
-    if mode is None:
-        mode = QUICK_MODE
+    presets = {
+        "Custom URL": "",
+        "Legitimate — IEEE": "https://www.ieee.org",
+        "Legitimate — GitHub": "https://github.com/scikit-learn/scikit-learn",
+        "Suspicious — Login Redirect": "http://secure-login-verify.example-account.com/auth/update/confirm.php?user=12345&redirect=paypal.com",
+        "Suspicious — Raw IP Path": "http://192.168.45.12/webscr/login/account-verify.html?session=9981",
+    }
 
-    if mode == QUICK_MODE:
-        presets = {
-            "Custom URL": "",
-            "Legitimate — IEEE": "https://www.ieee.org",
-            "Legitimate — GitHub": "https://github.com/scikit-learn/scikit-learn",
-            "Suspicious — Login Redirect": "http://secure-login-verify.example-account.com/auth/update/confirm.php?user=12345&redirect=paypal.com",
-            "Suspicious — Raw IP Path": "http://192.168.45.12/webscr/login/account-verify.html?session=9981",
-        }
-
-        with st.container(border=True):
-            st.markdown(
-                """
-                <div class="sec-head">
-                    <span class="sec-num">01</span>
-                    <div>
-                        <div class="sec-title">Target URL</div>
-                        <div class="sec-desc">No page fetch, DNS or WHOIS — scored locally from the URL string alone.</div>
-                    </div>
+    with st.container(border=True):
+        st.markdown(
+            """
+            <div class="sec-head">
+                <span class="sec-num">01</span>
+                <div>
+                    <div class="sec-title">Target URL</div>
+                    <div class="sec-desc">No page fetch, DNS or WHOIS — scored locally from the URL string alone.</div>
                 </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            c_pre, c_url = st.columns([1.1, 2.4])
-            preset = c_pre.selectbox("Preset example", list(presets.keys()))
-            raw_url = c_url.text_input(
-                "URL to inspect",
-                value=presets[preset],
-                placeholder="https://example.com/login",
-            )
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        c_pre, c_url = st.columns([1.1, 2.4])
+        preset = c_pre.selectbox("Preset example", list(presets.keys()))
+        raw_url = c_url.text_input(
+            "URL to inspect",
+            value=presets[preset],
+            placeholder="https://example.com/login",
+        )
 
-        preview_feats = extract_url_features(raw_url) if raw_url.strip() else None
+    preview_feats = extract_url_features(raw_url) if raw_url.strip() else None
+    if raw_url.strip() and preview_feats is None:
+        st.error("This URL could not be parsed. Check the address and try again.")
+    elif raw_url.strip() and not has_scheme(raw_url):
+        st.caption("No scheme (http:// or https://) given — scored as https://.")
 
-        with st.container(border=True):
-            st.markdown(
-                """
-                <div class="sec-head">
-                    <span class="sec-num">02</span>
-                    <div>
-                        <div class="sec-title">Lexical Structure Preview</div>
-                        <div class="sec-desc">Automatically parsed URL components fed into the deployable URL-only model.</div>
-                    </div>
+    with st.container(border=True):
+        st.markdown(
+            """
+            <div class="sec-head">
+                <span class="sec-num">02</span>
+                <div>
+                    <div class="sec-title">Lexical Structure Preview</div>
+                    <div class="sec-desc">Automatically parsed URL components fed into the URL-only ensemble.</div>
                 </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("URL Length", preview_feats["url_length"] if preview_feats else "—")
-            m2.metric("Domain Length", preview_feats["domain_length"] if preview_feats else "—")
-            m3.metric("Special Characters", preview_feats["special_characters_count"] if preview_feats else "—")
-            m4.metric("Query Parameters", preview_feats["num_query_params"] if preview_feats else "—")
-            n_unreliable = len(UNRELIABLE & set(url_meta["feature_names"]))
-            if not EXTRACTOR_VALIDATED:
-                st.caption("Extractor not validated yet — run `python check_extractor.py` so unreliable features fall back to training medians.")
-            elif n_unreliable:
-                st.caption(f"{n_unreliable} URL feature(s) do not match the dataset definition and use training medians instead.")
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("URL Length", preview_feats["url_length"] if preview_feats else "—")
+        m2.metric("Domain Length", preview_feats["domain_length"] if preview_feats else "—")
+        m3.metric("Special Characters", preview_feats["special_characters_count"] if preview_feats else "—")
+        m4.metric("Dots in URL", preview_feats["no_of_dots"] if preview_feats else "—")
+        n_unreliable = len(UNRELIABLE & set(MODEL_COLS))
+        if EXTRACTOR_STATUS != "validated":
+            st.caption(f"URL extractor {EXTRACTOR_STATUS}; extracted values are used as they are.")
+        elif n_unreliable:
+            st.caption(f"{n_unreliable} URL feature(s) do not match the dataset definition and use a neutral fallback value instead.")
 
-        _, btn_col = st.columns([3.2, 1.2])
-        if btn_col.button("Analyze URL  →", type="primary", use_container_width=True):
-            if not raw_url.strip():
-                st.warning("Enter a URL or select a preset example first.")
-            else:
-                feats = extract_url_features(raw_url)
-                X_row = url_row(feats)
-                prob = float(url_model.predict_proba(X_row)[:, 1][0])
-                st.session_state["last_scan"] = {
-                    "mode": "quick",
-                    "target": raw_url.strip(),
-                    "prob": prob,
-                    "threshold": float(url_meta["threshold"]),
-                    "X_row": X_row,
-                    "raw_feats": feats,
-                    "model_label": f"URL-Only {url_meta['model_name']} ({len(url_meta['feature_names'])} features)",
-                    "true_label": None,
-                    "indiv_probas": None,
-                }
-                go_to("Scan Result")
-
-    else:
-        with st.container(border=True):
-            st.markdown(
-                """
-                <div class="sec-head">
-                    <span class="sec-num">01</span>
-                    <div>
-                        <div class="sec-title">Held-Out Test Record</div>
-                        <div class="sec-desc">Includes URL-based, brand-jacking and page-content (HTML) features recorded for this held-out record.</div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            c_filt, c_idx = st.columns([1.2, 2.2])
-            cls_filter = c_filt.selectbox("Filter class", ["All (100)", "Legitimate (0)", "Phishing (1)"])
-            if cls_filter == "Legitimate (0)":
-                valid_indices = test_sample.index[test_sample[DEFAULT_LABEL] == 0].tolist()
-            elif cls_filter == "Phishing (1)":
-                valid_indices = test_sample.index[test_sample[DEFAULT_LABEL] == 1].tolist()
-            else:
-                valid_indices = test_sample.index.tolist()
-
-            pos = c_idx.slider("Select sample position", 0, len(valid_indices) - 1, 0)
-            row_id = valid_indices[pos]
-            row = test_sample.loc[row_id]
-
-        with st.container(border=True):
-            st.markdown(
-                """
-                <div class="sec-head">
-                    <span class="sec-num">02</span>
-                    <div>
-                        <div class="sec-title">URL &amp; Page-Content Snapshot</div>
-                        <div class="sec-desc">Key signals observed for this held-out test record.</div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            s1, s2, s3, s4 = st.columns(4)
-            s1.metric("URL Length", metric_value(row, "url_length"))
-            s2.metric("Special Characters", metric_value(row, "special_characters_count"))
-            s3.metric("Forms on Page", metric_value(row, "no_of_forms"))
-            s4.metric("External Links", metric_value(row, "no_of_external_links"))
-
-        _, btn_col = st.columns([3.2, 1.2])
-        if btn_col.button("Analyze Record  →", type="primary", use_container_width=True):
-            X_full_row = test_sample.loc[[row_id], meta["feature_names"]]
-            prob = float(ensemble.predict_proba(X_full_row)[:, 1][0])
-            indiv = {k: float(v[0]) for k, v in ensemble.individual_probas(X_full_row).items()}
+    _, btn_col = st.columns([3.2, 1.2])
+    if btn_col.button("Analyze URL  →", type="primary", use_container_width=True):
+        feats = extract_url_features(raw_url)
+        if feats is None:
+            st.warning("Enter a valid URL or select a preset example first.")
+        else:
+            X_row = url_row(feats)
+            prob = float(url_ens.predict_proba(X_row)[:, 1][0])
+            members = {n: float(p[0]) for n, p in url_ens.individual_probas(X_row).items()}
             st.session_state["last_scan"] = {
-                "mode": "full",
-                "target": f"Held-Out Test Sample #{pos} (Dataset Row {row_id})",
+                "target": raw_url.strip(),
                 "prob": prob,
-                "threshold": float(meta["ensemble_threshold"]),
-                "X_row": X_full_row,
-                "raw_feats": X_full_row.iloc[0].to_dict(),
-                "model_label": f"{meta['ensemble_method'].title()} Ensemble ({', '.join(meta['ensemble_models'])})",
-                "true_label": int(row[DEFAULT_LABEL]),
-                "indiv_probas": indiv,
+                "threshold": float(url_ens.threshold),
+                "X_row": X_row,
+                "raw_feats": feats,
+                "members": members,
+                "model_label": f"URL-only {url_ens.method} ensemble ({len(url_ens.base_names)} models, {len(MODEL_COLS)} features)",
             }
             go_to("Scan Result")
 
@@ -708,11 +835,6 @@ def render_result() -> None:
         target_display = target_display[:75] + "..."
 
     marker_pct = min(max(pct, 1.5), 98.5)
-    note_extra = ""
-    if scan["true_label"] is not None:
-        truth = "PHISHING (1)" if scan["true_label"] == 1 else "LEGITIMATE (0)"
-        note_extra = f" Ground-truth test label: <b>{truth}</b>."
-
     st.markdown(
         f"""
         <div class="hero-wrap">
@@ -743,7 +865,7 @@ def render_result() -> None:
 
         <div class="cream-note">
             ⚠&nbsp; Note: PhishLite is an automated screening aid (decision cutoff <b>{thresh:.2f}</b>).
-            Always verify sensitive login links via official bookmarks.{note_extra}
+            Always verify sensitive login links via official bookmarks.
         </div>
         """,
         unsafe_allow_html=True,
@@ -761,7 +883,7 @@ def render_result() -> None:
 # SCREEN 3: AI Explanation (What shaped this score?)
 # --------------------------------------------------------------------------- #
 def _build_actionable_steps(scan: dict) -> list[tuple[str, str]]:
-    """Plain-language checks triggered by the observed features (first three that apply)."""
+    """Plain-language checks triggered by the observed URL features (first three that apply)."""
     f = scan["raw_feats"]
 
     def on(name: str) -> bool:
@@ -770,9 +892,9 @@ def _build_actionable_steps(scan: dict) -> list[tuple[str, str]]:
     rules = [
         (on("url_contains_ip"), "Do not enter credentials on a raw IP host",
          "Legitimate login portals are served from verified domain names."),
-        (on("brand_subdomain") or on("brand_substring_domain") or on("brand_typo_dom"),
+        (on("brand_substring_domain") or on("brand_typo_dom"),
          "Check the registered domain, not the brand name in the address",
-         "The brand appears as a subdomain, inside the domain, or as a near-miss spelling."),
+         "The brand appears inside the domain or as a near-miss spelling."),
         (on("fake_tld"), "Read the host from right to left",
          "A fake TLD such as .com inside a subdomain hides the real registered domain."),
         (on("presence_of_url_shortner") or on("has_embedded_url") or on("has_redirections"),
@@ -784,12 +906,10 @@ def _build_actionable_steps(scan: dict) -> list[tuple[str, str]]:
          "The path ends in an executable or archive extension."),
         (on("presence_of_free_hosting"), "Treat free-hosted login pages with caution",
          "Free hosting services are frequently used for short-lived phishing pages."),
+        (on("gibberish"), "Be wary of random-looking domain names",
+         "Machine-generated hostnames are common in throwaway phishing domains."),
         (f.get("uses_https", 1) == 0, "Confirm HTTPS and the exact domain spelling",
          "This URL does not use HTTPS."),
-        (on("form_action_external"), "Check where the page's form sends your data",
-         "The form posts to a different site than the page itself."),
-        (on("hidden_elements_html") or on("suspicious_inline_js"), "Be wary of hidden page elements and scripts",
-         "Hidden elements or suspicious inline JavaScript can capture input silently."),
     ]
     steps = [(t, d) for hit, t, d in rules if hit]
     if not steps:
@@ -811,7 +931,7 @@ def render_explanation() -> None:
     st.markdown('<div class="eyebrow">Explainable AI</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">What shaped this score?</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">A feature-level view of the URL and page-content signals that moved this estimate above or below the model baseline.</div>',
+        '<div class="page-sub">A feature-level view of the URL signals that moved this estimate above or below the model baseline.</div>',
         unsafe_allow_html=True,
     )
 
@@ -819,8 +939,9 @@ def render_explanation() -> None:
         st.info("Run a scan in **URL Scanner** first to inspect feature-level attributions.")
         return
 
-    active_model = url_model if scan["mode"] == "quick" else ensemble
-    contribs, method_note = compute_local_contributions(active_model, scan["X_row"])
+    if "contribs" not in scan:          # computed once per scan, not on every Streamlit rerun
+        scan["contribs"] = compute_local_contributions(url_ens, scan["X_row"])
+    contribs, method_note = scan["contribs"]
 
     with st.container(border=True):
         header_html = (
@@ -867,17 +988,20 @@ def render_explanation() -> None:
         else:
             st.warning("Local feature attributions are unavailable for this model.")
 
-    # Full mode: Base model consensus card
-    if scan["indiv_probas"]:
+    # Base-model consensus card
+    members = scan.get("members", {})
+    if members:
+        spread = max(members.values()) - min(members.values())
+        note = ("The base models disagree noticeably on this URL; treat the score with extra caution."
+                if spread >= 0.40 else "The base models broadly agree on this URL.")
         with st.container(border=True):
             st.markdown(
-                '<div class="sec-title">Stacking Ensemble Base Votes</div>'
-                '<div class="sec-desc" style="margin-bottom:0.8rem;">Individual probabilities combined by the logit-space meta-learner.</div>',
+                '<div class="sec-title">Base-Model Consensus</div>'
+                f'<div class="sec-desc" style="margin-bottom:0.85rem;">Phishing probability from each model in the '
+                f'{html.escape(url_ens.method)} ensemble. {note}</div>'
+                + consensus_rows_html(members, BLEND_WEIGHTS, scan["threshold"]),
                 unsafe_allow_html=True,
             )
-            cols = st.columns(len(scan["indiv_probas"]))
-            for col, (m_name, m_prob) in zip(cols, scan["indiv_probas"].items()):
-                col.metric(m_name, f"{m_prob:.1%}")
 
     # Actionable steps card
     steps = _build_actionable_steps(scan)
@@ -905,13 +1029,33 @@ def render_model_info() -> None:
     st.markdown('<div class="eyebrow">Transparency Report</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">Model Governance & Info</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">Validation, calibration, and provenance details for the currently deployed phishing screening models.</div>',
+        '<div class="page-sub">Validation, calibration, and provenance details for the deployed URL-only ensemble.</div>',
         unsafe_allow_html=True,
     )
 
-    test_metrics = meta.get("test_metrics", [])
-    ens_row = next((r for r in test_metrics if "Ensemble" in r.get("Model", "")), None)
-    um = url_meta["test_metrics"]
+    ue = fs_row("URL-only", "Ensemble")        # deployed model, locked test set
+    ut = fs_row("URL-only", "Tuned")           # best single model on the same URL-side features
+    fe = fs_row("Full", "Ensemble")            # full-feature reference (needs the fetched page)
+    n_full = len(meta["feature_names"])
+
+    def fmt(row: dict | None, key: str, pct: bool = False) -> str:
+        try:
+            return f"{float(row[key]):.2%}" if pct else f"{float(row[key]):.4f}"
+        except (KeyError, TypeError, ValueError):
+            return "—"
+
+    def ref_block(title: str, row: dict | None, note: str) -> str:
+        if not row:
+            return ""
+        return (
+            '<div class="gov-callout" style="margin-top:0.7rem;">'
+            f'<div style="font-size:0.78rem;font-weight:600;color:#22201E;margin-bottom:0.45rem;">{html.escape(title)}</div>'
+            '<div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:0.25rem;">'
+            f'<span style="color:#7D7872;">PR-AUC</span><b>{fmt(row, "PR_AUC")}</b></div>'
+            '<div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:0.4rem;">'
+            f'<span style="color:#7D7872;">F1 / FPR</span><b>{fmt(row, "F1")} / {fmt(row, "FPR", pct=True)}</b></div>'
+            f'<div style="font-size:0.72rem;color:#7D7872;line-height:1.4;">{html.escape(note)}</div></div>'
+        )
 
     with st.container(border=True):
         c1, c2, c3 = st.columns([1.05, 1.15, 1.05], gap="large")
@@ -919,38 +1063,32 @@ def render_model_info() -> None:
         with c1:
             st.markdown('<div style="font-size:0.72rem;color:#9B958E;font-weight:600;">01</div>', unsafe_allow_html=True)
             st.markdown('<div class="sec-title" style="margin-bottom:0.8rem;">Performance Metrics</div>', unsafe_allow_html=True)
-            if ens_row:
+            if ue:
                 st.markdown(
                     f"""
-                    <div class="gov-row"><span class="gov-key">PR-AUC (Locked Test)</span><span class="gov-val">{ens_row['PR_AUC']:.4f}</span></div>
-                    <div class="gov-row"><span class="gov-key">F1 Score</span><span class="gov-val">{ens_row['F1']:.4f}</span></div>
-                    <div class="gov-row"><span class="gov-key">Log-Loss (BCE)</span><span class="gov-val">{ens_row['LogLoss']:.4f}</span></div>
-                    <div class="gov-row"><span class="gov-key">False Positive Rate</span><span class="gov-val">{ens_row['FPR']:.2%}</span></div>
+                    <div class="gov-row"><span class="gov-key">PR-AUC (Locked Test)</span><span class="gov-val">{fmt(ue, 'PR_AUC')}</span></div>
+                    <div class="gov-row"><span class="gov-key">F1 Score</span><span class="gov-val">{fmt(ue, 'F1')}</span></div>
+                    <div class="gov-row"><span class="gov-key">Log-Loss (BCE)</span><span class="gov-val">{fmt(ue, 'LogLoss')}</span></div>
+                    <div class="gov-row"><span class="gov-key">False Positive Rate</span><span class="gov-val">{fmt(ue, 'FPR', pct=True)}</span></div>
+                    <div class="gov-row"><span class="gov-key">Brier Score</span><span class="gov-val">{fmt(ue, 'Brier')}</span></div>
                     """,
                     unsafe_allow_html=True,
                 )
+            else:
+                st.caption("Test metrics not found: run `b_evaluation.py` so final_results.xlsx contains the "
+                           "FeatureSet_Comparison sheet.")
             st.markdown(
-                f"""
-                <div class="gov-callout">
-                    <div style="font-size:0.78rem;font-weight:600;color:#22201E;margin-bottom:0.45rem;">URL-Only Fallback ({len(url_meta['feature_names'])} URL-side features)</div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:0.25rem;">
-                        <span style="color:#7D7872;">PR-AUC</span><b>{um['PR_AUC']:.4f}</b>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:0.4rem;">
-                        <span style="color:#7D7872;">F1 / FPR</span><b>{um['F1']:.4f} / {um['FPR']:.2%}</b>
-                    </div>
-                    <div style="font-size:0.72rem;color:#7D7872;line-height:1.4;">
-                        Used in Quick Mode: scores the URL string only, without fetching the page.
-                    </div>
-                </div>
-                """,
+                ref_block("Best single model, same URL features", ut,
+                          "Tuned single model on the same URL-side features, for comparison.")
+                + ref_block(f"Full-feature ensemble ({n_full} features incl. page content)", fe,
+                            "Needs the fetched page, so it is shown for comparison only and cannot score a typed URL."),
                 unsafe_allow_html=True,
             )
 
         with c2:
             st.markdown('<div style="font-size:0.72rem;color:#9B958E;font-weight:600;">02</div>', unsafe_allow_html=True)
             st.markdown('<div class="sec-title" style="margin-bottom:0.3rem;">Calibration</div>', unsafe_allow_html=True)
-            st.markdown('<div class="sec-desc" style="margin-bottom:0.8rem;">Predicted phishing risk compared with observed test outcomes.</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sec-desc" style="margin-bottom:0.8rem;">Full-feature models (raw, tuned, ensemble): predicted phishing risk compared with observed test outcomes.</div>', unsafe_allow_html=True)
 
             cal_img = FINAL_DIR / "calibration_and_det.png"
             if cal_img.exists():
@@ -958,37 +1096,35 @@ def render_model_info() -> None:
             else:
                 st.caption("Run `b_evaluation.py` to generate calibration curves.")
 
-            if ens_row:
-                st.markdown(
-                    f'<div class="gov-row" style="border-bottom:none;margin-top:0.5rem;">'
-                    f'<span class="gov-key">Test Brier Score</span>'
-                    f'<span class="gov-val">{ens_row["Brier"]:.5f}</span></div>',
-                    unsafe_allow_html=True,
-                )
-
         with c3:
             st.markdown('<div style="font-size:0.72rem;color:#9B958E;font-weight:600;">03</div>', unsafe_allow_html=True)
             st.markdown('<div class="sec-title" style="margin-bottom:0.8rem;">Model Metadata</div>', unsafe_allow_html=True)
-            base_list = ", ".join(meta["ensemble_models"])
+            if BLEND_WEIGHTS:
+                members_txt = " · ".join(f"{html.escape(n)} {w:.2f}" for n, w in BLEND_WEIGHTS.items())
+            else:
+                members_txt = " · ".join(html.escape(n) for n in url_ens.base_names)
             st.markdown(
                 f"""
                 <div style="margin-bottom:0.85rem;">
-                    <div style="font-size:0.74rem;color:#7D7872;">Architecture</div>
-                    <div style="font-size:0.88rem;font-weight:600;">Logit-Space {html.escape(meta['ensemble_method'].title())}</div>
-                    <div style="font-size:0.76rem;color:#7D7872;margin-top:0.15rem;">{html.escape(base_list)}</div>
+                    <div style="font-size:0.74rem;color:#7D7872;">Deployed Model</div>
+                    <div style="font-size:0.88rem;font-weight:600;">URL-only {html.escape(url_ens.method)} ensemble</div>
+                    <div style="font-size:0.76rem;color:#7D7872;margin-top:0.15rem;">{members_txt}</div>
+                    <div style="font-size:0.76rem;color:#7D7872;margin-top:0.15rem;">Decision cutoff {float(url_ens.threshold):.2f}</div>
                 </div>
                 <div style="margin-bottom:0.85rem;">
                     <div style="font-size:0.74rem;color:#7D7872;">Training Dataset</div>
-                    <div style="font-size:0.88rem;font-weight:600;">70-feature URL + HTML-content phishing dataset (deduplicated)</div>
+                    <div style="font-size:0.88rem;font-weight:600;">70-feature URL + HTML-content phishing dataset (deduplicated; F7/F8 removed)</div>
                 </div>
                 <div style="margin-bottom:0.9rem;padding-bottom:0.9rem;border-bottom:1px solid #F0EDE7;">
                     <div style="font-size:0.74rem;color:#7D7872;">Feature Space</div>
-                    <div style="font-size:0.88rem;font-weight:600;">{len(meta['feature_names'])} selected ({len(url_meta['feature_names'])} URL-side + {len(meta['feature_names']) - len(url_meta['feature_names'])} page-content)</div>
+                    <div style="font-size:0.88rem;font-weight:600;">{len(MODEL_COLS)} URL-side features (of {n_full} in the final set; page-content features excluded)</div>
                 </div>
                 <div style="font-size:0.82rem;font-weight:600;margin-bottom:0.4rem;">Limitations</div>
                 <ul style="font-size:0.76rem;color:#7D7872;padding-left:1.1rem;line-height:1.65;margin:0;">
-                    <li>Quick Mode omits page-content (HTML) features</li>
-                    <li>Brand and list-based URL features use a built-in approximation</li>
+                    <li>Scores the URL string only; page-content (HTML) features are not used</li>
+                    <li>Brand, shortener, free-hosting and gibberish features use built-in approximations</li>
+                    <li>Hyper-parameters were tuned on the full feature set, not re-tuned for URL-only features</li>
+                    <li>Margin over the best single model is small; the two make nearly identical decisions</li>
                     <li>Trained on a fixed historical snapshot; subject to temporal drift</li>
                     <li>Screening aid — not a standalone security gateway</li>
                 </ul>
@@ -1013,8 +1149,8 @@ elif page == "Model Info":
 st.markdown(
     """
     <div class="app-footer">
-        <span>PhishLite · URL-based &amp; ensemble phishing screening</span>
-        <span>🔒 Local session</span>
+        <span>PhishLite · URL-only phishing screening</span>
+        <span>Local session</span>
     </div>
     """,
     unsafe_allow_html=True,

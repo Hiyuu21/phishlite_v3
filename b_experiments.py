@@ -1,5 +1,5 @@
 """
-b_experiments.py - Part B feature & preprocessing experiments on CompPhish (70 features).
+b_experiments.py - Part B feature & preprocessing experiments on CompPhish.
 
 Every step is a CV experiment on the TRAINING split only (validation/test are never touched).
 All (model, setting, seed, fold) combinations are independent jobs run in parallel by joblib;
@@ -14,7 +14,7 @@ the same seeds and folds are used for every setting, so settings are compared PA
                                            #   -> saves features_final.txt
     python b_experiments.py all
 
-Common flags: --single-seed  --jobs N  --folds N  --models NAME [NAME ...]  --no-plots
+Flag: --quick (first seed only, *_quick folders). Workers, models and folds come from config.yaml (or main.py --jobs N).
 Outputs per step (reports/experiments/<step>/): ONE results table (csv), figures (png) and
 a run log with every other table/diagnostic.
 
@@ -217,8 +217,6 @@ def make_estimator(name: str, inner_jobs: int = 1):
         return MLPClassifier(max_iter=300, random_state=RANDOM_SEED)
     raise ValueError(f"Unknown model: {name}")
 
-
-ALL_MODELS = ["Logistic Regression", "Linear SVM", "k-NN", "SVM", "CatBoost", "LightGBM", "MLP"]
 
 def models(selected: list[str] | None = None) -> dict:
     """Fresh copies of the selected models (default: one representative per family)."""

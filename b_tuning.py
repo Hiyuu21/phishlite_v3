@@ -1,35 +1,35 @@
 """
-b_tuning.py - Optuna hyperparameter tuning (v2) with subsampling, fixed-patience
-early stopping, full-data 5-fold confirmation, threshold tuning, and bias-variance curves.
+b_tuning.py - Optuna hyperparameter tuning with optional subsampling (config tuning.rows_search; null = all train rows), fixed-patience
+early stopping, full-data 5-fold confirmation, and OOF threshold tuning.
 
 Usage:
-    python b_tuning.py                              # tune all models, sequentially (full budget)
+    python b_tuning.py                              # tune all models (full budget)
     python b_tuning.py --quick                      # fast demo run
 
-Parallelism: with --jobs N, each model is tuned in its own process (inner threads of CatBoost / LightGBM /
-k-NN is divided so cores are not oversubscribed). PyTorch models (MLP, TabNet) run one at a time
+Parallelism: when more than one worker is available (config run.jobs, or `main.py ... --jobs N`; default cores - 2), each model is tuned in its own process (inner threads of CatBoost / LightGBM /
+k-NN are divided so cores are not oversubscribed). PyTorch models (MLP, TabNet) run one at a time
 afterwards when a CUDA GPU is present, so they never fight over GPU memory.
-Every run writes a log to <out-dir>/logs/; the only tables kept as files are tuning_results.csv
-(+ the curves figure).
+Every run writes a log to <tuning_dir>/logs/; the only table kept as a file is tuning_results.csv.
 
-Model names: lr, lsvm, sgd, knn, svm, catboost (cb), lgb, mlp, tn
+Model names: lr, lsvm, knn, svm, catboost (cb), lgb, mlp, tn
 
 ASSUMPTIONS & DESIGN NOTES (stated upfront for demo clarity):
 1. Strict train-only isolation: get_data() still returns (X_train, y_train, X_val, y_val) so
    b_ensemble.py stays 100% compatible, but this script NEVER reads X_val, y_val, or X_test.
-   Consequently, Val_* columns are omitted from reports/tuning_v2/tuning_results.csv.
+   Consequently, Val_* columns are omitted from <tuning_dir>/tuning_results.csv.
 2. Backward compatibility: TabNetSklearn keeps its exact class name and default arguments so
    existing joblib artifacts (app.py) unpickle cleanly. Best_params stores pure JSON-safe
    values loadable by params_from_text() and pipeline_for(name, params).
-3. Output isolation: all v2 outputs go to reports/tuning_v2/ so reports/tuning/tuning_results.csv
-   is never overwritten. (Note: b_ensemble.py imports RESULTS_FILE from this module.)
-4. Optuna pruning sign: our study maximizes PR-AUC, while early stopping tracks validation
+3. Output paths: all outputs go to <tuning_dir>/ (or <tuning_dir>_quick/ with --quick), as
+   configured in config.yaml. (Note: b_ensemble.py imports RESULTS_FILE from this module.)
+4. Optuna pruning sign: our study maximizes NEGATIVE log-loss (TUNE_METRIC = 'LogLoss'; 
+   PR-AUC is the later model-selection metric in b_ensemble.py), and early stopping also tracks validation
    log-loss (lower is better). We report NEGATIVE smoothed log-loss to Optuna so MedianPruner
    correctly prunes high-loss (bad) trials instead of low-loss (good) trials.
 5. scikit-learn >= 1.8 LogisticRegression: newer sklearn deprecates `penalty=` in favor of
    `l1_ratio=` (0.0=L2, 1.0=L1, 0<r<1=elasticnet). We map penalty -> l1_ratio automatically
-   when sklearn >= 1.8 while still recording the categorical option for option_comparison.csv.
-6. TabNet early stopping deviation: unlike RF/MLP/LGBM where all folds step together in one
+   when sklearn >= 1.8 while still recording the categorical option in the trial log.
+6. TabNet early stopping deviation: unlike MLP/LGBM where all folds step together in one
    loop, TabNet uses its built-in per-fold early stopping (patience=20, max_epochs=150) on each
    fold's validation split, and we record the median best epoch across folds.
 7. CatBoost early stopping: candidate configurations train up to 2,000 iterations with an
@@ -146,7 +146,7 @@ _SKLEARN_VER = tuple(int(p) for p in sklearn.__version__.split(".")[:2])
 _TOLD = set()
 _GOSS_OK = None
 
-TUNE_METRIC = 'LogLoss'
+TUNE_METRIC = 'LogLoss'   # fitting criterion; PR-AUC is the selection criterion
 
 # Enqueued as Trial 0 so Optuna always evaluates the library-default configuration
 DEFAULT_TRIALS = {
@@ -669,7 +669,7 @@ def suggest_params(name: str, trial: optuna.Trial) -> tuple[dict, dict]:
 
     Returns:
         params   : dict ready for pipeline_for(name, params) (exact sklearn/TabNet keys)
-        log_meta : extra readable labels (e.g., penalty name for option_comparison.csv)
+        log_meta : extra readable labels (e.g., penalty name, kept in the trial log)
     """
     log_meta = {}
 
@@ -863,9 +863,9 @@ def warn_if_at_edge(name: str, params: dict) -> None:
 # Fold evaluation with fixed-patience early stopping (iterative models)
 # --------------------------------------------------------------------------- #
 def _prep_folds(name: str, X: pd.DataFrame, y: pd.Series, splits: list):
-    """Fit the exact b_experiments.py preprocessor (sentinel + scaler) inside each fold."""
+    """Fit the exact b_experiments.py preprocessor (log1p + StandardScaler) inside each fold."""
     base_pipe = pipeline_for(name)
-    pre_template = base_pipe[:-1]  # sentinel_step + StandardScaler, zero leakage across folds
+    pre_template = base_pipe[:-1]  # log1p + StandardScaler only (the data has no missing/sentinel values); zero leakage across folds
     prepared = []
     y_arr = np.asarray(y)
     for tr_idx, va_idx in splits:
@@ -877,7 +877,7 @@ def _prep_folds(name: str, X: pd.DataFrame, y: pd.Series, splits: list):
 
 
 def _eval_no_iter(name: str, params: dict | None, X: pd.DataFrame, y: pd.Series, splits: list):
-    """Standard CV evaluation for models without an iteration axis (LR, NB, k-NN, SVM)."""
+    """Standard CV evaluation for models without an iteration axis (LR, Linear SVM, k-NN, SVM)."""
     fold_rows = []
     y_arr = np.asarray(y)
     for tr_idx, va_idx in splits:
@@ -896,7 +896,7 @@ def _eval_no_iter(name: str, params: dict | None, X: pd.DataFrame, y: pd.Series,
 def _eval_lightgbm(params: dict | None, X: pd.DataFrame, y: pd.Series, splits: list, trial=None):
     """Fixed-patience LightGBM CV using lgb.cv with explicit folds and return_cvbooster=True.
 
-    Note: under SENTINEL_CHOICE='keep', StandardScaler is strictly monotonic so tree splits
+    Note: log1p + StandardScaler is monotonic (all values are >= 0), so tree splits
     on raw X match the pipeline identically. Evaluates every 10 rounds, 3-step moving-average
     log-loss, warm-up=100, patience=50, max=2000 rounds. Reports -smoothed_logloss to Optuna.
     """
@@ -934,7 +934,7 @@ def _eval_lightgbm(params: dict | None, X: pd.DataFrame, y: pd.Series, splits: l
         val_ll = float(env.evaluation_result_list[0][2])
         ma_ll, _, should_stop = tracker.update(step, val_ll)
         if trial is not None:
-            # Study maximizes PR-AUC, so report negative log-loss (higher = better).
+            # The study maximizes -LogLoss (TUNE_METRIC), so report negative log-loss (higher = better).
             trial.report(-ma_ll, step=round_num)
             if trial.should_prune():
                 raise optuna.TrialPruned()
@@ -1179,7 +1179,7 @@ def run_optuna_search(name: str, X_train: pd.DataFrame, y_train: pd.Series, quic
     cv3 = StratifiedKFold(n_splits=SEARCH_FOLDS, shuffle=True, random_state=RANDOM_SEED)
     splits = list(cv3.split(X_sub, y_sub))
 
-    # Pre-fit sentinel + StandardScaler once per fold for iterative models (identical across trials).
+    # Pre-fit log1p + StandardScaler once per fold for iterative models (identical across trials).
     prepared = _prep_folds(name, X_sub, y_sub, splits) if name in {"CatBoost", "MLP", "TabNet"} else None
 
     n_trials = TRIAL_BUDGET.get(name, TRIAL_BUDGET.get("Random Forest", 30))
@@ -1235,11 +1235,12 @@ def run_optuna_search(name: str, X_train: pd.DataFrame, y_train: pd.Series, quic
         n_trials=n_trials,
         timeout=timeout,
         callbacks=[StagnationCallback(N_STARTUP_TRIALS, STAGNATION_PATIENCE)],
+        catch=(Exception,),   # a failed trial is logged by Optuna and skipped; the search carries on
     )
 
     trials_df = pd.DataFrame(trial_records)
 
-    # Collect top 3 distinct completed configurations by PR-AUC for 5-fold confirmation.
+    # Collect top 3 distinct completed configurations by the tuning objective (TUNE_METRIC, currently negative LogLoss) for 5-fold confirmation
     completed = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
     completed.sort(key=lambda t: t.value, reverse=True)
     top3 = []
