@@ -787,7 +787,7 @@ def influencing_factors(X_train, y_train, top_k: int = 10) -> None:
         ).fit(X_fit, y_fit)
         perm = permutation_importance(
             tree_model, X_held, y_held, scoring="f1", n_repeats=5,
-            random_state=RANDOM_SEED, n_jobs=CPU_JOBS,
+            random_state=RANDOM_SEED, n_jobs=1,
         )
         tree_top = pd.Series(perm.importances_mean, index=X_train.columns).nlargest(top_k)
         print(f"\nINFLUENCING FACTORS: CatBoost, F1 drop when shuffled (top {top_k})")
