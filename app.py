@@ -46,6 +46,13 @@ EXTRACTOR_CHECK = FINAL_DIR / "extractor_check.csv"
 
 PAGES = ["URL Scanner", "Scan Result", "AI Explanation", "Model Info"]
 
+# Models were pickled on a GPU machine; force every torch tensor to load on CPU (e.g. Streamlit Cloud).
+import torch
+_torch_load = torch.load
+def _cpu_load(*args, **kwargs):
+    kwargs.setdefault("map_location", torch.device("cpu"))
+    return _torch_load(*args, **kwargs)
+torch.load = _cpu_load
 
 # --------------------------------------------------------------------------- #
 # URL feature extractor (formerly url_features.py) - definitions follow Data_Dictionary.xlsx
@@ -611,7 +618,6 @@ if "last_scan" not in st.session_state:
 def go_to(page_name: str) -> None:
     st.session_state["page"] = page_name
     st.rerun()
-
 
 # --------------------------------------------------------------------------- #
 # Load artifacts
