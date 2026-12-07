@@ -1,6 +1,6 @@
-Run timestamp : 2026-12-07 00:15:46
+Run timestamp : 2026-12-07 19:41:36
 Command       : C:\Users\jinxl\Downloads\phishlite_v3\b_experiments.py all
-Step: collinearity | seeds [42, 101, 2026] | folds 5 | workers 22
+Step: collinearity | seeds [42, 101, 2026] | folds 5 | workers 6
 Training rows: 8,994 | features: 70
 Constant columns dropped (2): ['brand_subdomain', 'has_or']
 
@@ -31,7 +31,7 @@ num_query_params              52.0
 no_of_hyphen                  38.2
 average_length_of_words       13.7
 no_of_dots                     8.9
-Dispatching 315 jobs (21 cells x 3 seed(s) x 5 folds) on 22 worker(s)...
+Dispatching 315 jobs (21 cells x 3 seed(s) x 5 folds) on 6 worker(s)...
 
 ======================================================================
 STEP 2 - COLLINEARITY PRUNING & F7/F8 AUDIT

@@ -1,4 +1,4 @@
-EDA Run Timestamp : 2026-12-06 22:54:57
+EDA Run Timestamp : 2026-12-07 19:33:59
 Dataset Path      : C:\Users\jinxl\Downloads\phishlite_v3\data\data.xlsx
 Output Directory  : C:\Users\jinxl\Downloads\phishlite_v3\reports\eda
 
@@ -192,5 +192,5 @@ url: 14,992 unique / 14,992 rows | e.g. 'https://www.google.com.hk/'
 ====================================================================
 RUN COMPLETE
 ====================================================================
-Log saved to   : C:\Users\jinxl\Downloads\phishlite_v3\reports\eda\eda_run_20261206_225457.log
+Log saved to   : C:\Users\jinxl\Downloads\phishlite_v3\reports\eda\eda_run_20261207_193359.log
 Charts saved to: C:\Users\jinxl\Downloads\phishlite_v3\reports\eda

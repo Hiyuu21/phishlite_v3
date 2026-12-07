@@ -1,20 +1,18 @@
 """
-main.py - PhishLite pipeline manager (menu + command line).
+main.py - PhishLite pipeline manager (interactive menu + command line).
 
-    python main.py                          menu
-    python main.py all [--quick] [--jobs N]     whole pipeline, unattended (stages 1-8)
-    python main.py <stage> [--quick] [--jobs N]   one stage: eda baseline experiments tuning curves
-                                                  ensemble evaluation transfer
-    python main.py app                      launch the Streamlit GUI (needs stages 6 + 7 done)
-
---quick runs a small demo version of a stage (separate *_quick output folders). Each stage runs with the
-options the report relies on: experiments = all steps, evaluation = --all-models, transfer = --reverse
-(forward + reverse direction; reverse is skipped in quick mode). Single-step runs and extra flags are
-available by calling the script directly, e.g. `python b_experiments.py scaling`,
-`python b_bias_variance.py --force`, `python b_evaluation.py --no-feature-sets`.
+Run:      python main.py                              menu
+          python main.py list                         show the stages in order
+          python main.py all [--from S] [--to S]      run the pipeline (or a slice of it)
+          python main.py <stage>                      one stage (see `list`)
+          python main.py app                          launch the Streamlit GUI
+Options:  --quick = small demo run (*_quick folders); --jobs N = worker processes
+Requires: requirements.txt only (each stage script lists its own extras)
+Outputs:  none itself; the stages write to reports/ and artifacts/
 """
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
@@ -34,7 +32,7 @@ STAGES = {
     "evaluation":  ("Part B - final test-set evaluation", "b_evaluation.py", ["--all-models"], True),
     "transfer":    ("Part B - cross-dataset transfer test", "b_transfer.py", ["--reverse"], True),
 }
-PIPELINE = list(STAGES)                                   # run order of the full pipeline
+PIPELINE = list(STAGES)                                           # run order of the full pipeline
 MENU = {str(i): key for i, key in enumerate(PIPELINE, start=1)}   # "1" -> "eda" ... "8" -> "transfer"
 
 
@@ -58,18 +56,24 @@ def run_stage(key: str, quick: bool, jobs: int | None) -> bool:
     return True
 
 
-def run_all(quick: bool, jobs: int | None) -> bool:
+def run_all(quick: bool, jobs: int | None, start: str | None = None, stop: str | None = None) -> bool:
+    """Run PIPELINE[start..stop] in order (default: every stage); stop at the first failure."""
+    first = PIPELINE.index(start) if start else 0
+    last = PIPELINE.index(stop) if stop else len(PIPELINE) - 1
+    if first > last:
+        print(f"[error] --from '{start}' comes after --to '{stop}' in the pipeline order.")
+        return False
     t0 = time.time()
-    for key in PIPELINE:
+    for key in PIPELINE[first:last + 1]:
         if not run_stage(key, quick, jobs):
             print(f"[stopped] pipeline halted at '{key}'")
             return False
-    print(f"\n[done] full pipeline finished in {(time.time() - t0) / 60:.1f} min")
+    print(f"\n[done] {PIPELINE[first]} -> {PIPELINE[last]} finished in {(time.time() - t0) / 60:.1f} min")
     return True
 
 
 def run_app() -> bool:
-    """Launch the Streamlit GUI. Needs models.joblib from stages 6 + 7. Ctrl+C stops it."""
+    """Launch the Streamlit GUI. Needs models.joblib from stages ensemble + evaluation. Ctrl+C stops it."""
     cmd = [sys.executable, "-m", "streamlit", "run", str(ROOT / "app.py")]
     print(f"\n{'=' * 70}\nPhishLite app (URL-only ensemble)\n{' '.join(cmd)}\n{'=' * 70}")
     try:
@@ -80,6 +84,12 @@ def run_app() -> bool:
     except KeyboardInterrupt:
         print("[stopped] app")
     return True
+
+
+def list_stages() -> None:
+    print(f"{'#':<3} {'stage':<12} {'script':<20} {'--quick':<8} description")
+    for i, (key, (label, script, _args, quick_ok)) in enumerate(STAGES.items(), start=1):
+        print(f"{i:<3} {key:<12} {script:<20} {'yes' if quick_ok else 'no':<8} {label}")
 
 
 def menu() -> None:
@@ -106,21 +116,46 @@ def menu() -> None:
             run_app()
 
 
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)          # options shared by `all` and every stage
+    common.add_argument("--quick", action="store_true",
+                        help="small demo run; outputs go to the *_quick folders (ignored by eda)")
+    common.add_argument("--jobs", type=int, metavar="N", help="worker processes (default: config run.jobs, then cores - 2)")
+
+    parser = argparse.ArgumentParser(
+        prog="main.py",
+        description="PhishLite pipeline manager. Run with no arguments for the interactive menu.",
+        epilog="Extra flags for one stage: call its script directly, e.g. python b_experiments.py scaling.",
+    )
+    sub = parser.add_subparsers(dest="command", metavar="<command>")
+    sub.add_parser("list", help="show the pipeline stages in run order")
+    sub.add_parser("app", help="launch the Streamlit GUI (needs the ensemble and evaluation stages done)")
+
+    p_all = sub.add_parser("all", parents=[common], help="run the whole pipeline, or a slice of it")
+    p_all.add_argument("--from", dest="start", choices=PIPELINE, metavar="STAGE", help="first stage to run (default: eda)")
+    p_all.add_argument("--to", dest="stop", choices=PIPELINE, metavar="STAGE", help="last stage to run (default: transfer)")
+
+    for key, (label, *_rest) in STAGES.items():
+        sub.add_parser(key, parents=[common], help=label)
+    return parser
+
+
 def main(argv: list[str]) -> int:
-    if not argv:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
         menu()
         return 0
-    target, rest = argv[0].lower(), argv[1:]
-    quick = "--quick" in rest
-    jobs = int(rest[rest.index("--jobs") + 1]) if "--jobs" in rest and rest.index("--jobs") + 1 < len(rest) else None
-    if target == "app":
+    if getattr(args, "jobs", None) is not None and args.jobs < 1:
+        parser.error("--jobs must be at least 1")
+    if args.command == "list":
+        list_stages()
+        return 0
+    if args.command == "app":
         return 0 if run_app() else 1
-    if target == "all":
-        return 0 if run_all(quick, jobs) else 1
-    if target in STAGES:
-        return 0 if run_stage(target, quick, jobs) else 1
-    print(f"Unknown command '{argv[0]}'. Use: all, app, or one of: {', '.join(STAGES)}")
-    return 2
+    if args.command == "all":
+        return 0 if run_all(args.quick, args.jobs, args.start, args.stop) else 1
+    return 0 if run_stage(args.command, args.quick, args.jobs) else 1
 
 
 if __name__ == "__main__":

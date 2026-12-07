@@ -1,8 +1,8 @@
-Run timestamp : 2026-12-07 00:16:57
+Run timestamp : 2026-12-07 19:43:10
 Command       : C:\Users\jinxl\Downloads\phishlite_v3\b_experiments.py all
-Step: groups | seeds [42, 101, 2026] | folds 5 | workers 22
+Step: groups | seeds [42, 101, 2026] | folds 5 | workers 6
 Training rows: 8,994 | features: 68
-Dispatching 420 jobs (28 cells x 3 seed(s) x 5 folds) on 22 worker(s)...
+Dispatching 420 jobs (28 cells x 3 seed(s) x 5 folds) on 6 worker(s)...
 
 ======================================================================
 STEP 3 - FEATURE-GROUP ABLATION

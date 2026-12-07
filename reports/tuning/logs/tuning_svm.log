@@ -182,4 +182,5 @@ SVM  (Optuna TPE + MedianPruner | FULL)
      cand 3/3 | LogLoss=0.1046 | PR-AUC=0.9922 (±0.0010) | F1=0.9580 | FPR=0.0335 | step=None
    threshold scan (5-fold OOF on full X_train) ...
    best OOF F1=0.9601 at threshold=0.5 (default 0.5)
+   OOF Confusion Matrix @ 0.5 -> TN=4,652 | FP=157 | FN=176 | TP=4,009
    saved winner -> reports\tuning\parts\svm.csv

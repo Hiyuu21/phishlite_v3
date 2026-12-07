@@ -14,4 +14,5 @@ Logistic Regression  (Optuna TPE + MedianPruner | FULL)
    [edge-warn] Logistic Regression.l1_ratio=0 is at the LOWER edge (0.1) of its search range.
    threshold scan (5-fold OOF on full X_train) ...
    best OOF F1=0.9413 at threshold=0.5 (default 0.5)
+   OOF Confusion Matrix @ 0.5 -> TN=4,587 | FP=222 | FN=267 | TP=3,918
    saved winner -> reports\tuning\parts\logistic_regression.csv

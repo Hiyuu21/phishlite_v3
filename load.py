@@ -1,8 +1,12 @@
 """
-load.py - data loading for the 70-feature URL + HTML Content phishing dataset.
+load.py - shared data loading: reads the dataset, cleans and deduplicates it, drops F7/F8 and ID
+columns, and makes the stratified train / validation / test split. Also holds the config and
+helpers (seeds, worker count, *_quick folder names) that every other file imports.
 
-Deduplicates records ignoring serial_number (repeated URLs, then repeated feature
-vectors), validates binary labels, drops F7/F8 (config data.drop_cols), and creates stratified train / validation / test splits.
+Run:      python load.py        (sanity check only: prints the dedup report and X shape)
+          Otherwise imported by the other files; it is not a pipeline stage.
+Requires: requirements.txt; extra: pyyaml, openpyxl (the dataset is .xlsx)
+Outputs:  none (reads config.yaml and data/data.xlsx)
 """
 from __future__ import annotations
 from pathlib import Path

@@ -1,8 +1,9 @@
 """
-runlog.py - mirror everything printed to the console into a timestamped .log file.
+runlog.py - helper that copies everything printed to the console into a timestamped .log file.
 
-Same idea as the EDA log: one log per run holds all tables and diagnostics, so the
-output folder only needs the headline results table and the figures.
+Run:      not run directly; stage scripts use `with run_log(out_dir, "prefix"):`
+Requires: standard library only
+Outputs:  <out_dir>/<prefix>_<timestamp>.log
 """
 from __future__ import annotations
 

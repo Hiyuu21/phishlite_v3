@@ -1,41 +1,11 @@
 """
-b_tuning.py - Optuna hyperparameter tuning with optional subsampling (config tuning.rows_search; null = all train rows), fixed-patience
-early stopping, full-data 5-fold confirmation, and OOF threshold tuning.
+b_tuning.py - Part B: Optuna hyperparameter search per model, 5-fold confirmation against
+the library default, and OOF threshold tuning (train split only).
 
-Usage:
-    python b_tuning.py                              # tune all models (full budget)
-    python b_tuning.py --quick                      # fast demo run
-
-Parallelism: when more than one worker is available (config run.jobs, or `main.py ... --jobs N`; default cores - 2), each model is tuned in its own process (inner threads of CatBoost / LightGBM /
-k-NN are divided so cores are not oversubscribed). PyTorch models (MLP, TabNet) run one at a time
-afterwards when a CUDA GPU is present, so they never fight over GPU memory.
-Every run writes a log to <tuning_dir>/logs/; the only table kept as a file is tuning_results.csv.
-
-Model names: lr, lsvm, knn, svm, catboost (cb), lgb, mlp, tn
-
-ASSUMPTIONS & DESIGN NOTES (stated upfront for demo clarity):
-1. Strict train-only isolation: get_data() still returns (X_train, y_train, X_val, y_val) so
-   b_ensemble.py stays 100% compatible, but this script NEVER reads X_val, y_val, or X_test.
-   Consequently, Val_* columns are omitted from <tuning_dir>/tuning_results.csv.
-2. Backward compatibility: TabNetSklearn keeps its exact class name and default arguments so
-   existing joblib artifacts (app.py) unpickle cleanly. Best_params stores pure JSON-safe
-   values loadable by params_from_text() and pipeline_for(name, params).
-3. Output paths: all outputs go to <tuning_dir>/ (or <tuning_dir>_quick/ with --quick), as
-   configured in config.yaml. (Note: b_ensemble.py imports RESULTS_FILE from this module.)
-4. Optuna pruning sign: our study maximizes NEGATIVE log-loss (TUNE_METRIC = 'LogLoss'; 
-   PR-AUC is the later model-selection metric in b_ensemble.py), and early stopping also tracks validation
-   log-loss (lower is better). We report NEGATIVE smoothed log-loss to Optuna so MedianPruner
-   correctly prunes high-loss (bad) trials instead of low-loss (good) trials.
-5. scikit-learn >= 1.8 LogisticRegression: newer sklearn deprecates `penalty=` in favor of
-   `l1_ratio=` (0.0=L2, 1.0=L1, 0<r<1=elasticnet). We map penalty -> l1_ratio automatically
-   when sklearn >= 1.8 while still recording the categorical option in the trial log.
-6. TabNet early stopping deviation: unlike MLP/LGBM where all folds step together in one
-   loop, TabNet uses its built-in per-fold early stopping (patience=20, max_epochs=150) on each
-   fold's validation split, and we record the median best epoch across folds.
-7. CatBoost early stopping: candidate configurations train up to 2,000 iterations with an
-   80-iteration validation patience; the median best iteration is retained for confirmation.
-8. LightGBM GOSS support: tested once via a tiny 2-tree smoke fit; included only if supported
-   cleanly by the installed LightGBM build (forcing subsample=1.0 when boosting_type="goss").
+Run:      python b_tuning.py [--quick]        (needs: features_final.txt)
+Requires: requirements.txt; extra: optuna, torch, pytorch-tabnet, catboost, lightgbm
+Outputs:  reports/tuning/: tuning_results.csv, confusion_matrices.png, logs/
+Design notes: see the report, Section <X>.
 """
 from __future__ import annotations
 

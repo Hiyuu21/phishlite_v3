@@ -1,17 +1,12 @@
 """
-b_ensemble.py - Part B Step 10: diversity analysis, ensembling of the best tuned model
-per family (hard voting, soft voting, weighted blending, logit-space stacking),
-a paired fold-level comparison against the best single model, and saving fitted
-artifacts + metadata.json.
+b_ensemble.py - Part B: diversity analysis, ensembling of the best tuned model per family
+(hard / soft / weighted / stacking), and selection of the winning ensemble.
 
-Usage (run after b_tuning.py):
-    python b_ensemble.py            # reads <tuning_dir>/tuning_results.csv
-    python b_ensemble.py --quick    # reads <tuning_dir>_quick, writes to *_quick folders
-
-Every run writes a log to <final_dir>/logs/. Outputs: ensemble_results.csv and diversity_heatmap.png in
-<final_dir>; models.joblib and metadata.json in <artifacts_dir>.
-
-The held-out test split is NEVER used here.
+Run:      python b_ensemble.py [--quick]      (needs: tuning_results.csv)
+Requires: requirements.txt; extra: scipy
+Outputs:  reports/final/: ensemble_results.csv, diversity_heatmap.png, logs/
+          artifacts/: models.joblib, metadata.json
+The held-out test split is never used here.
 """
 from __future__ import annotations
 

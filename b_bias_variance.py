@@ -1,16 +1,10 @@
 """
-b_bias_variance.py - Fast Standalone Bias-Variance Curve Generator
-(Part A Raw 68-Feature Baseline vs. Part B Preprocessed 60-Feature Tuned).
+b_bias_variance.py - bias-variance curves: Part A baseline vs Part B tuned for each model.
 
-Speed optimizations:
-  1. Incremental cache: reuses existing (Model, param) rows in bv_sweeps.csv unless --force is passed.
-  2. Pre-transformed folds: fits Part B preprocessing once per CV fold instead of per grid point.
-  3. Parallel CPU sweeps: runs all (param_value, fold) jobs across CPU_JOBS workers via joblib.
-
-Usage:
-    python b_bias_variance.py                  # reuses cached models; only runs changed x-axes
-    python b_bias_variance.py --force          # recomputes all 8 models from scratch
-    python b_bias_variance.py --quick          # uses *_quick directories
+Run:      python b_bias_variance.py [--quick] [--force] [--metric logloss|pr_auc]
+          (needs: baseline_results_numeric.csv, tuning_results.csv, features_final.txt)
+Requires: requirements.txt; extra: joblib, threadpoolctl
+Outputs:  reports/tuning/: bias_variance_curves.png, bv_sweeps.csv (cache; --force recomputes)
 """
 from __future__ import annotations
 

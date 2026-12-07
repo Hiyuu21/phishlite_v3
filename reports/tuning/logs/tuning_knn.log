@@ -12,4 +12,5 @@ k-NN  (Optuna TPE + MedianPruner | FULL)
      cand 3/3 | LogLoss=0.1301 | PR-AUC=0.9906 (±0.0006) | F1=0.9502 | FPR=0.0260 | step=None
    threshold scan (5-fold OOF on full X_train) ...
    best OOF F1=0.9519 at threshold=0.4 (default 0.5)
+   OOF Confusion Matrix @ 0.4 -> TN=4,628 | FP=181 | FN=220 | TP=3,965
    saved winner -> reports\tuning\parts\knn.csv

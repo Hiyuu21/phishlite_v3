@@ -1,23 +1,12 @@
 """
-b_experiments.py - Part B feature & preprocessing experiments on CompPhish.
+b_experiments.py - Part B feature/preprocessing experiments (CV on the train split only):
+scaling, collinearity pruning (+ F7/F8 audit), and feature-group ablation.
 
-Every step is a CV experiment on the TRAINING split only (validation/test are never touched).
-All (model, setting, seed, fold) combinations are independent jobs run in parallel by joblib;
-the same seeds and folds are used for every setting, so settings are compared PAIRED.
-
-    python b_experiments.py scaling        # which scaler / skew transform helps which model?
-    python b_experiments.py collinearity   # all vs one-per-cluster vs + F7/F8 (leakage audit)
-                                           #   -> saves features_final.txt (the redundancy-pruned feature set)
-    python b_experiments.py groups         # URL-only / URL+Brand / Content-only / Combined
-    python b_experiments.py all
-
-Flag: --quick (first seed only, *_quick folders). Workers, models and folds come from config.yaml (or main.py --jobs N).
-Outputs per step (reports/experiments/<step>/): ONE results table (csv), figures (png) and
-a run log with every other table/diagnostic.
-
-Significance: each setting is compared with a reference setting using the Nadeau-Bengio
-corrected resampled t-test on the paired fold scores (plain t-tests are over-confident
-because CV training sets overlap).
+Run:      python b_experiments.py [scaling|collinearity|groups|all] [--quick]
+          Run `collinearity` before b_tuning.py (it creates features_final.txt).
+Requires: requirements.txt; optional: lightgbm, catboost, tqdm
+Outputs:  reports/experiments/<step>/: <step>_results.csv, <step>_pr_auc.png, logs/
+          reports/features_final.txt (from `collinearity`)
 """
 from __future__ import annotations
 

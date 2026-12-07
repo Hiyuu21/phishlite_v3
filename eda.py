@@ -1,9 +1,11 @@
 """
-eda.py - descriptive analysis of the deduplicated 70-feature phishing dataset.
+eda.py - exploratory analysis of the deduplicated dataset: overview, class balance, binary flags,
+single-feature ROC-AUC (leakage check) and redundant-feature clusters. Descriptive only.
 
-Writes a timestamped log file per run and PNG visualizations only to reports/eda.
-Descriptive only: any decision taken from it (e.g. which redundant features to
-drop) must be recomputed on TRAINING data in later stages.
+Run:      python eda.py        (or: python main.py eda; no --quick option)
+Requires: requirements.txt; extra: scipy; optional: openpyxl for Data_Dictionary.xlsx
+Outputs:  reports/eda/: class_balance.png, binary_rates_by_class.png, single_feature_auc.png,
+          correlation_clustered.png, eda_run_<timestamp>.log
 """
 from __future__ import annotations
 

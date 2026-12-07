@@ -1,36 +1,12 @@
 """
-b_transfer.py - cross-dataset robustness (transfer) test.
+b_transfer.py - cross-dataset test: train the winning ensemble on CompPhish, evaluate on
+LegitPhish (both re-featurised from the URL string); --reverse also trains on LegitPhish.
 
-Trains on CompPhish (your own locked TRAIN split) and evaluates on an EXTERNAL phishing dataset
-(default target: LegitPhish, Mendeley hx4m73v2sf/2).  The two datasets share nothing except the raw
-URL string, so BOTH sides are re-featurised from the URL with the same extractor below.  That gives
-an identical feature space and removes "different feature definitions" as an explanation for any drop.
-
-What it does
-  1. Load + clean the external file (auto-detects label polarity, dedups, removes URLs that also
-     occur in CompPhish so nothing is shared across the two datasets).
-  2. Re-featurise CompPhish (same rows / same split as the rest of the pipeline) and the external set.
-  3. Dataset-shift diagnostics: per-feature KS / standardised mean difference + adversarial validation AUC.
-  4. For the WINNING ensemble of b_ensemble.py (method + base models read from metadata.json; hyper-parameters from
-     tuning_results.csv, default fallback) and its base models:
-       fit on CompPhish train -> threshold from train OOF (never from the external data)
-       -> evaluate on CompPhish test (in-domain) and on the external set (transfer).
-     Bootstrap CIs for both, and for the DROP (external - in-domain).
-  5. Diagnostic only: the oracle-F1 threshold on the external set, to separate
-     "ranking got worse" (ROC-AUC falls) from "threshold/calibration moved" (ROC-AUC holds, F1/FPR fall).
-  6. Optional --reverse: train on the external set, test on CompPhish test
-     (python b_transfer.py --reverse; full run only, ignored with --quick).
-
-Usage (run after b_tuning.py; put LegitPhish.csv next to the CompPhish file, or set paths.transfer_dataset):
-    python b_transfer.py            # full run: winning ensemble + its base models, CompPhish -> LegitPhish, 100 bootstraps
-    python b_transfer.py --quick    # winner of the *_quick artifacts, forward direction only, fewer bootstraps, *_quick folders
-Everything else is a constant in the SETTINGS block below.
-
-Seeds: every model is fitted once per seed in config reproducibility.cv_seeds (quick = first seed only); the seed drives the
-model's random state and the 5-fold CV used to set the threshold. The train/test split itself stays locked.
-Outputs in <final_dir>/transfer/ : transfer_results.csv, transfer_metrics.png, transfer_score_shift.png and logs/.
-The drop table, drift table and oracle-threshold table are in the log only.  The CompPhish test split is used exactly as
-in b_evaluation.py; the external data never influences training, thresholds or model selection.
+Run:      python b_transfer.py [--quick] [--reverse]
+          (needs: metadata.json, tuning_results.csv, data/LegitPhish.csv)
+Requires: requirements.txt; extra: scipy
+Outputs:  reports/final/transfer/: transfer_results.csv, transfer_metrics.png,
+          transfer_score_shift.png, logs/
 """
 from __future__ import annotations
 

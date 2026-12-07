@@ -1,23 +1,11 @@
 """
-app.py - PhishLite 4-screen warm-minimalist Streamlit UI (URL-only "Quick Mode", ensemble model).
+app.py - PhishLite Streamlit GUI: type a URL and get a phishing probability from the URL-only
+ensemble, a feature-level explanation, and the model's locked-test metrics.
 
-Run:   streamlit run app.py          (or `python main.py app`)
-
-The app scores a typed URL with the URL-only ENSEMBLE that b_evaluation.py stores in
-<artifacts_dir>/models.joblib (key "url_only_ensemble"): the winning recipe of b_ensemble.py (same method,
-base models and tuned hyper-parameters) refitted on the URL-side features only. Features come from
-extract_url_features() below: no page fetch, DNS or WHOIS. F7/F8 (url_more_than_mean, domain_more_than_mean)
-are dropped upstream (label-derived thresholds) and are not extracted here.
-Test metrics shown on the Model Info page come from the FeatureSet_Comparison sheet of final_results.xlsx.
-
-Brand, URL-shortener, free-hosting and gibberish features normally depend on external resources
-(sample_brands_new.csv, shortUrls.txt, free_hosting_services.txt, gib_model.pkl) that are not part of
-the pipeline, so this file uses built-in approximations (APPROX_FEATURES).
-On launch the app checks the extractor by itself: it re-extracts the features from the dataset's own `url`
-column, compares them with the dataset values and caches the result in <final_dir>/extractor_check.csv
-(recomputed automatically when the extractor code or the dataset file changes). Any feature that does not
-reproduce is replaced by a neutral fallback value instead of a wrong one. If the dataset is not available,
-the extracted values are used as they are and the scanner says so.
+Run:      streamlit run app.py        (or: python main.py app)
+          Needs models.joblib from b_ensemble.py, then b_evaluation.py (without --no-feature-sets).
+Requires: requirements.txt; extra: streamlit, joblib, openpyxl
+Outputs:  reports/final/extractor_check.csv (extractor validation, created on first launch)
 """
 from __future__ import annotations
 

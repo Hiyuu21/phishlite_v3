@@ -1,0 +1,17 @@
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+joblib
+threadpoolctl
+pyyaml
+openpyxl
+tqdm
+optuna
+lightgbm
+catboost
+torch
+pytorch-tabnet
+shap
+streamlit

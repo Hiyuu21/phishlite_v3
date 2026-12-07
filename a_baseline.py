@@ -1,18 +1,11 @@
 """
-a_baseline.py - Part A: untuned baseline models, stratified CV, generalization gap
-(Train vs. Validation BCE), error analysis, and per-family shortlist.
+a_baseline.py - Part A: train the 8 untuned models with library defaults on raw features,
+5-fold stratified CV on the train split only, and shortlist the best model per family.
 
-DEFAULT = RAW baseline: no scaling, no imputation, no feature selection. The only data
-preparation is what load.py does (feature-vector deduplication, F7/F8 dropped, ids removed).
-Baseline cross-validation uses the TRAINING split only; validation and test are never used.
-Pure library defaults (seeds + execution flags only), no tuning, zero imports from Part B.
-
-Parallelism: every (model, seed, fold) is an independent job run by joblib (loky processes).
-Inner n_jobs / BLAS / torch threads are pinned to 1 inside workers to avoid oversubscription.
-
-Usage:
-    python a_baseline.py                              # raw, all models, all seeds, auto jobs
-    python a_baseline.py --quick                      # quick smoke test
+Run:      python a_baseline.py [--quick]
+Requires: requirements.txt; optional: catboost, lightgbm, pytorch-tabnet + torch, tqdm
+Outputs:  reports/baseline/: baseline_results.csv, baseline_results_numeric.csv,
+          generalization_gap_bce.png, confusion_matrices.png, roc_pr_det.png, logs/
 """
 from __future__ import annotations
 

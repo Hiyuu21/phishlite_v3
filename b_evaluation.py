@@ -1,25 +1,15 @@
 """
-b_evaluation.py - Part B Steps 11-13: single locked test evaluation, generalization gap plot,
-paired comparison of the ensemble vs the tuned single model vs the baselines, robustness &
-stress tests, error analysis, interpretability (grouped permutation importance + SHAP), and
-multi-sheet Excel reporting (<final_dir>/final_results.xlsx).
+b_evaluation.py - Part B: one locked test-set evaluation (raw vs default vs tuned vs ensemble),
+paired bootstrap and McNemar tests, robustness checks, full vs URL-only comparison, SHAP.
 
-Models compared on the locked test set (same rows, same metrics):
-    Raw Part A (X)  - a_baseline.py library defaults, raw features, all columns kept by load.py (F7/F8 dropped)   (skipped if X cannot be rebuilt)
-    Baseline (X)    - library defaults inside the Part B pipeline (scaled, final features)
-    Tuned (X)       - Optuna winner of the same pipeline, with its tuned threshold
-    Ensemble (m)    - winning ensemble from b_ensemble.py
-where X is the best single model by Tuned_PR_AUC.
-An apples-to-apples block then repeats Raw / Default / Tuned / Ensemble on the FULL final feature set and on the
-URL-only subset (sheets FeatureSet_Comparison / FeatureSet_Paired, plot feature_set_comparison.png); skip it with --no-feature-sets. "Tuned vs Baseline" therefore isolates the tuning effect.
-
-Usage (run after b_ensemble.py):
-    python b_evaluation.py            # reads <artifacts_dir>/models.joblib
-    python b_evaluation.py --quick    # reads/writes the *_quick folders
-    python b_evaluation.py --all-models   # also compares raw / default / tuned for EVERY tuned model (slower)
-
-Every run writes a log to <final_dir>/logs/ holding EVERY table and diagnostic. Only the headline results are also
-saved as files (KEEP_SHEETS / KEEP_PLOTS below); the rest stay in the log only.
+Run:      python b_evaluation.py [--quick] [--all-models] [--no-feature-sets]
+          (needs: models.joblib from b_ensemble.py)
+Requires: requirements.txt; extra: shap, openpyxl
+Outputs:  reports/final/: final_results.xlsx, calibration_and_det.png, confusion_matrix.png,
+          final_generalization_gap_bce.png, feature_set_comparison.png,
+          grouped_permutation_importance.png, shap_summary.png,
+          all_models_test_comparison.png (only with --all-models), logs/
+          artifacts/: models.joblib and metadata.json (updated, used by app.py)
 """
 from __future__ import annotations
 
