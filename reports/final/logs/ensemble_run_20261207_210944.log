@@ -1,0 +1,65 @@
+Run timestamp : 2026-12-07 21:09:44
+Command       : C:\Users\jinxl\Downloads\phishlite_v3\b_ensemble.py
+Features: ./reports/features_final.txt | pool: family | tuning results: reports\tuning\tuning_results.csv | outputs: reports\final | artifacts: artifacts | quick: False
+Loaded 60 features from ./reports/features_final.txt (train rows: 8,994)
+CANDIDATE POOL [family] (from reports\tuning\tuning_results.csv, ranked by Tuned_PR_AUC):
+                Family               Model  Tuned_PR_AUC  Tuned_F1  Tuned_LogLoss  Threshold
+            Tree-based            CatBoost        0.9951    0.9662         0.0834       0.45
+        Neural network                 MLP        0.9940    0.9601         0.0933       0.45
+  Distance / geometric                 SVM        0.9929    0.9601         0.1008       0.50
+Linear / probabilistic Logistic Regression        0.9861    0.9412         0.1458       0.50
+  computing 5-fold OOF probabilities for CatBoost ...
+  computing 5-fold OOF probabilities for MLP ...
+  computing 5-fold OOF probabilities for SVM ...
+  computing 5-fold OOF probabilities for Logistic Regression ...
+
+DIVERSITY CHECK: Error correlation (lower = more complementary mistakes)
+                     CatBoost     MLP     SVM  Logistic Regression
+CatBoost               1.0000  0.6979  0.6810               0.5112
+MLP                    0.6979  1.0000  0.8285               0.6074
+SVM                    0.6810  0.8285  1.0000               0.6074
+Logistic Regression    0.5112  0.6074  0.6074               1.0000
+
+DIVERSITY CHECK: Cohen's Kappa agreement (lower = higher diversity)
+                     CatBoost     MLP     SVM  Logistic Regression
+CatBoost               1.0000  0.9595  0.9573               0.9157
+MLP                    0.9595  1.0000  0.9754               0.9289
+SVM                    0.9573  0.9754  1.0000               0.9289
+Logistic Regression    0.9157  0.9289  0.9289               1.0000
+Saved diversity plot -> reports\final\diversity_heatmap.png
+
+Evaluating 11 combinations x 4 methods (44 ensembles) on OOF predictions...
+
+TOP 12 CANDIDATES (saved full table -> reports\final\ensemble_results.csv)
+  Method  Size                                     Models  PR_AUC  PR_AUC_std  LogLoss     F1    FPR    MCC
+stacking     3                       CatBoost + MLP + SVM  0.9954      0.0008   0.0813 0.9679 0.0258 0.9401
+weighted     3       CatBoost + MLP + Logistic Regression  0.9954      0.0007   0.0816 0.9668 0.0270 0.9381
+weighted     2                             CatBoost + MLP  0.9954      0.0007   0.0816 0.9668 0.0272 0.9381
+weighted     3                       CatBoost + MLP + SVM  0.9954      0.0007   0.0816 0.9667 0.0274 0.9379
+stacking     3       CatBoost + MLP + Logistic Regression  0.9954      0.0007   0.0809 0.9678 0.0256 0.9399
+weighted     4 CatBoost + MLP + SVM + Logistic Regression  0.9954      0.0007   0.0816 0.9666 0.0277 0.9376
+stacking     4 CatBoost + MLP + SVM + Logistic Regression  0.9954      0.0007   0.0810 0.9674 0.0258 0.9392
+stacking     2                             CatBoost + MLP  0.9954      0.0007   0.0814 0.9674 0.0260 0.9392
+    soft     2                             CatBoost + MLP  0.9953      0.0008   0.0824 0.9665 0.0279 0.9374
+weighted     3       CatBoost + SVM + Logistic Regression  0.9951      0.0006   0.0830 0.9666 0.0274 0.9376
+weighted     2                             CatBoost + SVM  0.9951      0.0006   0.0830 0.9666 0.0274 0.9376
+stacking     2                             CatBoost + SVM  0.9951      0.0006   0.0832 0.9663 0.0268 0.9372
+
+SELECTION RULE (E4): smallest ensemble within 1 SE of the best PR-AUC, then lowest LogLoss
+  best row : stacking (CatBoost + MLP + SVM) PR-AUC=0.9954 | fold SD=0.0008 | SE=0.0003 | cutoff=0.9950
+  eligible : 15 of 44 ensembles
+  chosen   : stacking (CatBoost + MLP) size=2 PR-AUC=0.9954 LogLoss=0.0814  <- differs from the raw top row
+
+WINNING ENSEMBLE: STACKING (CatBoost + MLP) | threshold=0.5
+  vs. Best Single (CatBoost): PR-AUC +0.0003 | LogLoss -0.0019 | F1 +0.0012 | PR-AUC std +0.0002
+  paired over 5 folds (ensemble - best single): PR-AUC +0.00030 +/- 0.00031 (4/5 folds better) | LogLoss -0.00191 +/- 0.00214 (4/5 folds better)
+  [warn] the PR-AUC gain is not larger than fold-to-fold noise (or is negative). Treat this as a tie and prefer the simpler single model unless another criterion favours the ensemble.
+Fitting final base models on full X_train ...
+  learned logit-stacking coefs: {'CatBoost': 0.7216, 'MLP': 0.2841} | C=0.3594
+Validation check (winning ensemble): {'F1': 0.9694, 'FPR': np.float64(0.0218), 'MCC': 0.9431, 'ROC_AUC': 0.9958, 'PR_AUC': 0.9953, 'LogLoss': 0.0761}
+Fitting baseline & tuned single models (CatBoost) on full X_train ...
+
+Saved models -> C:\Users\jinxl\Downloads\phishlite_v3\artifacts\models.joblib
+Saved metadata -> C:\Users\jinxl\Downloads\phishlite_v3\artifacts\metadata.json
+
+Done. Outputs in C:\Users\jinxl\Downloads\phishlite_v3\reports\final
