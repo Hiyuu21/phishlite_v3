@@ -66,8 +66,11 @@ URL_SIDE_GROUPS = {"URL-based", "Brand-jacking"}   # feature groups computable w
 # Everything is printed, so it is all in the run log. Only the items below are ALSO saved as files; edit to keep more.
 # app.py reads the FeatureSet_Comparison sheet and calibration_and_det.png, so keep those two.
 KEEP_SHEETS = ("Test_Results", "Paired_Deltas", "McNemar", "Robustness", "FeatureSet_Comparison", "All_Models_Test")
-KEEP_PLOTS = ("calibration_and_det", "final_generalization_gap_bce", "feature_set_comparison",
-              "grouped_permutation_importance", "shap_summary", "all_models_test_comparison")
+KEEP_PLOTS = (
+    "calibration_and_det", "final_generalization_gap_bce", "feature_set_comparison",
+    "grouped_permutation_importance", "shap_summary", "all_models_test_comparison",
+    "confusion_matrix",
+)
 # Log-only by default: sheets FeatureSet_Paired, Ensemble_vs_Members, All_Models_Deltas, Ensemble_CV (= ensemble_results.csv);
 # plots shap_waterfall_tp_phishing / shap_waterfall_misclassified (their top contributions are printed instead).
 
@@ -414,6 +417,55 @@ def plot_final_generalization_gap(
     plt.close(fig)
     print(f"Saved generalization gap plot -> {out_path}")
 
+
+def plot_confusion_matrix(
+    y_true: np.ndarray, y_pred: np.ndarray, model_label: str, threshold: float, out_dir: Path
+) -> None:
+    """Print and plot the locked test-set confusion matrix (counts + row-normalized %) for the winning model."""
+    cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
+    tn, fp, fn, tp = cm.ravel()
+    cm_pct = cm / cm.sum(axis=1, keepdims=True) * 100.0
+
+    print(f"\nCONFUSION MATRIX — {model_label} (locked test set, threshold={threshold:.4f}):")
+    cm_df = pd.DataFrame(
+        cm,
+        index=["Actual: Legitimate (0)", "Actual: Phishing (1)"],
+        columns=["Pred: Legitimate (0)", "Pred: Phishing (1)"],
+    )
+    print(cm_df.to_string())
+    print(
+        f"TN={tn:,} | FP={fp:,} (FPR={fp / (fp + tn):.4f}) | "
+        f"FN={fn:,} (FNR={fn / (fn + tp):.4f}) | TP={tp:,} (Recall={tp / (fn + tp):.4f})"
+    )
+
+    if not keep_plot("confusion_matrix"):
+        return
+
+    fig, ax = plt.subplots(figsize=(5.4, 4.6))
+    im = ax.imshow(cm, cmap="Blues")
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+
+    classes = ["Legitimate (0)", "Phishing (1)"]
+    ax.set(
+        xticks=[0, 1], yticks=[0, 1],
+        xticklabels=classes, yticklabels=classes,
+        xlabel="Predicted label", ylabel="True label",
+        title=f"Confusion Matrix — {model_label}\n(locked test set, thr={threshold:.3f})",
+    )
+    cutoff = cm.max() / 2.0
+    for i in range(2):
+        for j in range(2):
+            ax.text(
+                j, i, f"{cm[i, j]:,}\n({cm_pct[i, j]:.2f}%)",
+                ha="center", va="center", fontsize=10.5, fontweight="bold",
+                color="white" if cm[i, j] > cutoff else "#111111",
+            )
+
+    fig.tight_layout()
+    out_path = out_dir / "confusion_matrix.png"
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    print(f"Saved confusion matrix plot -> {out_path}")
 
 # --------------------------------------------------------------------------- #
 # Robustness, stress testing & error analysis
@@ -959,6 +1011,9 @@ def run_eval(quick: bool = False, all_models: bool = False, feature_sets: bool =
         pairs.append((base_label, raw_label))
 
     test_df, mc_df, paired_df, test_out = test_evaluation(models, X_test_full, y_test, pairs)
+    plot_confusion_matrix(
+        np.asarray(y_test), test_out["preds"][ens_label], ens_label, meta["ensemble_threshold"], OUT_DIR
+    )
     plot_final_generalization_gap(models, X_train_full, y_train, test_out["probas"], y_test, OUT_DIR)
     url_model, url_meta, robust_df = robustness(meta, ensemble, X_train_full, y_train, X_test_full, y_test)
 

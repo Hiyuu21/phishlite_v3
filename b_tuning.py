@@ -59,6 +59,7 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
+    confusion_matrix,
     f1_score,
     log_loss,
     matthews_corrcoef,
@@ -1292,15 +1293,23 @@ def confirm_on_full_train(name: str, top3: list[dict], X_train: pd.DataFrame, y_
 
 
 def scan_threshold(pipeline, X: pd.DataFrame, y: pd.Series):
-    """Tune decision threshold on 5-fold OOF probabilities (kept separate and last)."""
+    """Tune decision threshold on 5-fold OOF probabilities and return (best_thresh, cm_dict)."""
+    y_arr = np.asarray(y)
     if not hasattr(pipeline, "predict_proba"):
         print("   no probabilities (SVM): threshold stays at default (0.0 on decision_function)")
-        return None
-    proba = cross_val_predict(pipeline, X, y, cv=make_cv(), method="predict_proba")[:, 1]
-    table = pd.DataFrame([{"threshold": t, **all_metrics(y, proba, t)} for t in THRESHOLDS]).set_index("threshold")
+        scores = cross_val_predict(pipeline, X, y_arr, cv=make_cv(), method="decision_function")
+        preds = (scores >= 0.0).astype(int)
+        tn, fp, fn, tp = confusion_matrix(y_arr, preds, labels=[0, 1]).ravel()
+        return None, {"TN": int(tn), "FP": int(fp), "FN": int(fn), "TP": int(tp)}
+
+    proba = cross_val_predict(pipeline, X, y_arr, cv=make_cv(), method="predict_proba")[:, 1]
+    table = pd.DataFrame([{"threshold": t, **all_metrics(y_arr, proba, t)} for t in THRESHOLDS]).set_index("threshold")
     best = float(table["F1"].idxmax())
+    preds = (proba >= best).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_arr, preds, labels=[0, 1]).ravel()
     print(f"   best OOF F1={table.loc[best, 'F1']:.4f} at threshold={best:g} (default 0.5)")
-    return best
+    print(f"   OOF Confusion Matrix @ {best:g} -> TN={tn:,} | FP={fp:,} | FN={fn:,} | TP={tp:,}")
+    return best, {"TN": int(tn), "FP": int(fp), "FN": int(fn), "TP": int(tp)}
 
 
 # --------------------------------------------------------------------------- #
@@ -1321,7 +1330,7 @@ def tune_one(name: str, X_train: pd.DataFrame, y_train: pd.Series, quick: bool) 
     warn_if_at_edge(name, best_params)
 
     print("   threshold scan (5-fold OOF on full X_train) ...")
-    threshold = scan_threshold(pipeline_for(name, best_params), X_train, y_train)
+    threshold, cm = scan_threshold(pipeline_for(name, best_params), X_train, y_train)
 
     # Save in the existing tuning_results.csv schema (without Val_* since X_val is never used).
     row = {
@@ -1349,6 +1358,10 @@ def tune_one(name: str, X_train: pd.DataFrame, y_train: pd.Series, quick: bool) 
         "Tuned_LogLoss": tuned_m["LogLoss"],
         "Tuned_F1_std": tuned_m["F1_std"],
         "Tuned_Time_Sec": round(tuned_sec / CONFIRM_FOLDS, 2),
+        "OOF_TN": cm["TN"],
+        "OOF_FP": cm["FP"],
+        "OOF_FN": cm["FN"],
+        "OOF_TP": cm["TP"],
     }
     save_row(RESULTS_FILE, row)
 
@@ -1422,6 +1435,58 @@ def run_parallel(names: list[str], args: argparse.Namespace) -> None:
     _merge_parts()
 
 
+def plot_confusion_matrices(res: pd.DataFrame, out_path: Path) -> None:
+    """Plot a grid of 5-fold OOF confusion matrices from tuning_results.csv."""
+    req = {"OOF_TN", "OOF_FP", "OOF_FN", "OOF_TP"}
+    if not req.issubset(res.columns) or res.dropna(subset=list(req)).empty:
+        print("[skip] no OOF confusion-matrix data in tuning_results.csv (rows predate this feature; "
+              "delete the file or back-fill the OOF_* columns).")
+        return
+    valid = res.dropna(subset=list(req)).reset_index(drop=True)
+    if valid.empty:
+        return
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    n = len(valid)
+    ncols = min(4, n)
+    nrows = int(np.ceil(n / ncols))
+    fig, axes = plt.subplots(nrows, ncols, figsize=(4.2 * ncols, 3.8 * nrows))
+    axes = np.atleast_1d(axes).ravel()
+
+    for ax, (_, row) in zip(axes, valid.iterrows()):
+        cm = np.array([
+            [int(row["OOF_TN"]), int(row["OOF_FP"])],
+            [int(row["OOF_FN"]), int(row["OOF_TP"])],
+        ])
+        cm_pct = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1) * 100.0
+        ax.imshow(cm_pct, cmap="Blues", vmin=0, vmax=100)
+
+        for i in range(2):
+            for j in range(2):
+                color = "white" if cm_pct[i, j] > 50 else "black"
+                ax.text(j, i, f"{cm[i, j]:,}\n({cm_pct[i, j]:.1f}%)",
+                        ha="center", va="center", color=color, fontsize=10, fontweight="bold")
+
+        th = f"{row['Threshold']:g}" if pd.notna(row.get("Threshold")) else "0.0"
+        tn, fp, fn, tp = cm.ravel()
+        f1 = 2 * tp / max(2 * tp + fp + fn, 1)
+        ax.set_title(f"{row['Model']}\n(thr={th}, OOF F1={f1:.4f})", fontsize=10)
+        ax.set_xticks([0, 1], ["Pred 0", "Pred 1"])
+        ax.set_yticks([0, 1], ["Actual 0", "Actual 1"])
+
+    for ax in axes[n:]:
+        ax.axis("off")
+
+    fig.suptitle("5-Fold OOF Confusion Matrices (Tuned Models on X_train)", fontsize=13, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved confusion matrix grid -> {out_path}")
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     apply_paths(args)
@@ -1470,6 +1535,7 @@ def main(argv: list[str] | None = None) -> None:
             res["dPR_AUC"] = (res["Tuned_PR_AUC"] - res["Default_PR_AUC"]).round(4)
             print("\nTUNED vs DEFAULT (5-fold CV on X_train; default = library settings inside the same pipeline)")
             print(res[cols + ["dLogLoss", "dPR_AUC"]].round(4).to_string(index=False))
+            plot_confusion_matrices(res, OUT_DIR / "confusion_matrices.png")
         print(f"\nDone. Outputs in {OUT_DIR.resolve()}")
 
 
