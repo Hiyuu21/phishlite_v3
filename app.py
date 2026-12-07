@@ -1,5 +1,5 @@
 """
-app.py - PhishLite Streamlit GUI: type a URL and get a phishing probability from the URL-only
+app.py - PhishingRod Streamlit GUI: type a URL and get a phishing probability from the URL-only
 ensemble, a feature-level explanation, and the model's locked-test metrics.
 
 Run:      streamlit run app.py        (or: python main.py app)
@@ -355,8 +355,8 @@ def consensus_rows_html(members: dict[str, float], weights: dict[str, float], cu
 # Page Config & Warm-Minimalist CSS (matching Figma layout)
 # --------------------------------------------------------------------------- #
 st.set_page_config(
-    page_title="PhishLite — URL Phishing Intelligence",
-    page_icon="🛡️",
+    page_title="PhishingRod — Phishing Site Detector",
+    page_icon="https://img.icons8.com/doodle-line/60/phishing.png",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -682,8 +682,8 @@ st.markdown(
         <div class="brand-wrap">
             <div class="brand-mark">PL</div>
             <div>
-                <div class="brand-title">PhishLite</div>
-                <div class="brand-sub">URL Phishing Intelligence</div>
+                <div class="brand-title">PhishingRod</div>
+                <div class="brand-sub">Phishing Site Detector</div>
             </div>
         </div>
         <div class="version-pill"><span class="version-dot"></span> {html.escape(ens_label)}</div>
@@ -708,7 +708,7 @@ for col, p in zip(nav_cols, PAGES):
 # SCREEN 1: URL Scanner (Quick Mode only: URL string -> URL-only model)
 # --------------------------------------------------------------------------- #
 def render_scanner() -> None:
-    st.markdown('<div class="eyebrow">PhishLite Screening</div>', unsafe_allow_html=True)
+    st.markdown('<div class="eyebrow">PhishingRod Screening</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">URL Scanner</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="page-sub">Enter a URL to generate a calibrated phishing risk estimate.</div>',
@@ -858,7 +858,7 @@ def render_result() -> None:
         </div>
 
         <div class="cream-note">
-            ⚠&nbsp; Note: PhishLite is an automated screening aid (decision cutoff <b>{thresh:.2f}</b>).
+            ⚠&nbsp; Note: PhishingRod is an automated screening aid (decision cutoff <b>{thresh:.2f}</b>).
             Always verify sensitive login links via official bookmarks.
         </div>
         """,
@@ -1143,7 +1143,7 @@ elif page == "Model Info":
 st.markdown(
     """
     <div class="app-footer">
-        <span>PhishLite · URL-only phishing screening</span>
+        <span>PhishingRod · URL-only phishing screening</span>
         <span>Local session</span>
     </div>
     """,
