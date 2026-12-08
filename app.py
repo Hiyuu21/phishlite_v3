@@ -333,12 +333,22 @@ def compute_local_contributions(model_obj, X_row: pd.DataFrame) -> tuple[list[tu
         return [], "Unavailable"
 
 
-def consensus_rows_html(members: dict[str, float], weights: dict[str, float], cutoff: float) -> str:
-    """Bar rows with each base model's phishing probability (and its blend weight, when the ensemble has one)."""
+def consensus_rows_html(
+    members: dict[str, float],
+    weights: dict[str, float],
+    cutoff: float,
+    coefs: dict[str, float] | None = None,
+) -> str:
+    """Bar rows with each base model's phishing probability (and its blend weight or stacking coef)."""
     rows = []
+    coefs = coefs or {}
     for name, p in members.items():
-        w = weights.get(name)
-        wtxt = f" &middot; weight {w:.2f}" if w is not None else ""
+        if name in weights:
+            wtxt = f" &middot; weight {weights[name]:.2f}"
+        elif name in coefs:
+            wtxt = f" &middot; logit coef {coefs[name]:+.2f}"
+        else:
+            wtxt = ""
         color = "#9E5647" if p >= cutoff else "#7A9480"
         rows.append(
             '<div style="display:flex;align-items:center;gap:0.8rem;margin-bottom:0.6rem;">'
@@ -643,7 +653,11 @@ MISSING_FROM_EXTRACTOR = [c for c in MODEL_COLS if c not in EXTRACTOR_COLS]
 BLEND_WEIGHTS: dict[str, float] = (
     {n: float(w) for n, w in zip(url_ens.base_names, url_ens.weights)} if url_ens.weights is not None else {}
 )
-
+STACK_COEFS: dict[str, float] = (
+    {n: float(c) for n, c in zip(url_ens.base_names, url_ens.meta_model.coef_[0])}
+    if url_ens.method == "stacking" and getattr(url_ens, "meta_model", None) is not None
+    else {}
+)
 
 def _load_feature_set_table() -> pd.DataFrame | None:
     """Locked-test results of every stage on the full and URL-only feature sets (written by b_evaluation.py)."""
@@ -993,7 +1007,7 @@ def render_explanation() -> None:
                 '<div class="sec-title">Base-Model Consensus</div>'
                 f'<div class="sec-desc" style="margin-bottom:0.85rem;">Phishing probability from each model in the '
                 f'{html.escape(url_ens.method)} ensemble. {note}</div>'
-                + consensus_rows_html(members, BLEND_WEIGHTS, scan["threshold"]),
+                + consensus_rows_html(members, BLEND_WEIGHTS, scan["threshold"], STACK_COEFS),
                 unsafe_allow_html=True,
             )
 
@@ -1094,14 +1108,21 @@ def render_model_info() -> None:
             st.markdown('<div style="font-size:0.72rem;color:#9B958E;font-weight:600;">03</div>', unsafe_allow_html=True)
             st.markdown('<div class="sec-title" style="margin-bottom:0.8rem;">Model Metadata</div>', unsafe_allow_html=True)
             if BLEND_WEIGHTS:
-                members_txt = " · ".join(f"{html.escape(n)} {w:.2f}" for n, w in BLEND_WEIGHTS.items())
+                members_txt = " · ".join(f"{html.escape(n)} (w={w:.2f})" for n, w in BLEND_WEIGHTS.items())
+                combiner_txt = "Weighted probability blend"
+            elif STACK_COEFS:
+                members_txt = " · ".join(f"{html.escape(n)} (coef={c:+.2f})" for n, c in STACK_COEFS.items())
+                intercept = float(url_ens.meta_model.intercept_[0])
+                combiner_txt = f"L2 Logit Meta-Learner (intercept={intercept:+.2f})"
             else:
                 members_txt = " · ".join(html.escape(n) for n in url_ens.base_names)
+                combiner_txt = f"{url_ens.method.title()} voting"
             st.markdown(
                 f"""
                 <div style="margin-bottom:0.85rem;">
                     <div style="font-size:0.74rem;color:#7D7872;">Deployed Model</div>
                     <div style="font-size:0.88rem;font-weight:600;">URL-only {html.escape(url_ens.method)} ensemble</div>
+                    <div style="font-size:0.76rem;color:#7D7872;margin-top:0.15rem;">{html.escape(combiner_txt)}</div>
                     <div style="font-size:0.76rem;color:#7D7872;margin-top:0.15rem;">{members_txt}</div>
                     <div style="font-size:0.76rem;color:#7D7872;margin-top:0.15rem;">Decision cutoff {float(url_ens.threshold):.2f}</div>
                 </div>
