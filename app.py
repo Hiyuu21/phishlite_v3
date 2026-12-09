@@ -696,7 +696,7 @@ st.markdown(
         <div class="brand-wrap">
             <div class="brand-mark">PL</div>
             <div>
-                <div class="brand-title">PhishingRod</div>
+                <div class="brand-title">Riyal or Fakeh</div>
                 <div class="brand-sub">Phishing Site Detector</div>
             </div>
         </div>
@@ -722,7 +722,7 @@ for col, p in zip(nav_cols, PAGES):
 # SCREEN 1: URL Scanner (Quick Mode only: URL string -> URL-only model)
 # --------------------------------------------------------------------------- #
 def render_scanner() -> None:
-    st.markdown('<div class="eyebrow">PhishingRod Screening</div>', unsafe_allow_html=True)
+    st.markdown('<div class="eyebrow">Riyal or Fakeh Screening</div>', unsafe_allow_html=True)
     st.markdown('<div class="page-title">URL Scanner</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="page-sub">Enter a URL to generate a calibrated phishing risk estimate.</div>',
