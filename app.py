@@ -258,6 +258,55 @@ def ensure_extractor_check() -> tuple[frozenset, str]:
     return frozenset(bad), "validated"
 
 
+_ALLOWED_SCHEME = re.compile(r"^https?://", re.I)
+_ANY_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:")
+_DOMAIN_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?$")
+_TLD_LABEL = re.compile(r"^(?:[a-z]{2,63}|xn--[a-z0-9\-]{2,59})$")
+
+
+def validate_url_input(raw: str) -> tuple[bool, str]:
+    """Validate that user input looks like a real HTTP(S) URL or IP-based URL."""
+    u = str(raw).strip()
+    if not u:
+        return False, "Enter a URL or select a preset example first."
+    if len(u) > 2048:
+        return False, "Input is too long to be a valid URL (max 2,048 characters)."
+    if re.search(r"[\s\x00-\x1f\x7f]", u):
+        return False, "URLs cannot contain spaces or control characters."
+
+    # If the user typed a scheme (e.g., ftp:, mailto:, javascript:), only allow http/https
+    _HOST_PORT = re.compile(r"^[A-Za-z0-9.\-]+:\d+(?:[/?#]|$)")
+    if _ANY_SCHEME.match(u) and not _ALLOWED_SCHEME.match(u) and not _HOST_PORT.match(u):
+        return False, "Only http:// and https:// URLs are supported."
+
+    try:
+        parts = urlsplit(normalize_url(u))
+        _ = parts.port  # triggers ValueError on invalid ports like example.com:abc
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return False, "This URL has an invalid format or port number."
+
+    if not host or len(host) > 253:
+        return False, "Missing or invalid hostname."
+
+    # Allow IP-based hosts (your model explicitly scores these)
+    if _IPV4.match(host):
+        if all(0 <= int(o) <= 255 for o in host.split(".")):
+            return True, ""
+        return False, "IPv4 address octets must be between 0 and 255."
+    if _HEXIP.match(host) or _DECIP.match(host) or ":" in host:
+        return True, ""
+
+    # Otherwise require a valid domain with a real TLD (rejects single words like "hello")
+    if "." not in host:
+        return False, "Enter a full domain (e.g., example.com) or IP address."
+
+    labels = host.rstrip(".").split(".")
+    if not all(_DOMAIN_LABEL.match(lbl) for lbl in labels) or not _TLD_LABEL.match(labels[-1]):
+        return False, "Hostname contains invalid characters or an invalid top-level domain."
+
+    return True, ""
+
 FEATURE_LABELS = {
     # Brand-jacking
     "brand_substring_domain": "Brand Name Inside Domain",
@@ -763,12 +812,16 @@ def render_scanner() -> None:
             placeholder="https://example.com/login",
         )
 
-    preview_feats = extract_url_features(raw_url) if raw_url.strip() else None
-    if raw_url.strip() and preview_feats is None:
+    is_valid, err_msg = validate_url_input(raw_url) if raw_url.strip() else (False, "")
+    preview_feats = extract_url_features(raw_url) if is_valid else None
+
+    if raw_url.strip() and not is_valid:
+        st.error(err_msg)
+    elif raw_url.strip() and preview_feats is None:
         st.error("This URL could not be parsed. Check the address and try again.")
     elif raw_url.strip() and not has_scheme(raw_url):
         st.caption("No scheme (http:// or https://) given — scored as https://.")
-
+    
     with st.container(border=True):
         st.markdown(
             """
@@ -795,9 +848,10 @@ def render_scanner() -> None:
 
     _, btn_col = st.columns([3.2, 1.2])
     if btn_col.button("Analyze URL  →", type="primary", use_container_width=True):
-        feats = extract_url_features(raw_url)
-        if feats is None:
-            st.warning("Enter a valid URL or select a preset example first.")
+        ok, msg = validate_url_input(raw_url)
+        feats = extract_url_features(raw_url) if ok else None
+        if not ok or feats is None:
+            st.warning(msg or "Enter a valid URL or select a preset example first.")
         else:
             X_row = url_row(feats)
             prob = float(url_ens.predict_proba(X_row)[:, 1][0])
@@ -812,7 +866,6 @@ def render_scanner() -> None:
                 "model_label": f"URL-only {url_ens.method} ensemble ({len(url_ens.base_names)} models, {len(MODEL_COLS)} features)",
             }
             go_to("Scan Result")
-
 
 # --------------------------------------------------------------------------- #
 # SCREEN 2: Scan Result (Risk Result layout)
